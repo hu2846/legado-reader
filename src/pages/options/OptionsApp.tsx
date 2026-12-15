@@ -6,9 +6,12 @@ import {
 import { sendRuntimeMessage } from '../../shared/ext'
 import { clearProgress } from '../../shared/progress'
 import {
+  cancelWebDavAutoSync,
   loadSettings,
   saveSettings,
   saveSettingsFromRemote,
+  subscribeSettings,
+  subscribeWebDavSync,
 } from '../../shared/settings'
 import type { Prefs, ReaderSettings, WebDavConfig } from '../../shared/types'
 
@@ -20,6 +23,7 @@ export function OptionsApp() {
   const [webdavStatus, setWebdavStatus] = useState('')
   const settingsRef = useRef(settings)
   const toastTimer = useRef<number | null>(null)
+  const webdavBusyRef = useRef(false)
   settingsRef.current = settings
 
   useEffect(() => {
@@ -28,6 +32,18 @@ export function OptionsApp() {
       setSettings(s)
       setLoaded(true)
     })
+    const unsubSettings = subscribeSettings((s) => {
+      settingsRef.current = s
+      setSettings(s)
+    })
+    const unsubSync = subscribeWebDavSync((state) => {
+      if (webdavBusyRef.current || !state.message) return
+      setWebdavStatus(state.message)
+    })
+    return () => {
+      unsubSettings()
+      unsubSync()
+    }
   }, [])
 
   const showToast = (msg: string) => {
@@ -55,6 +71,8 @@ export function OptionsApp() {
   }
 
   const runWebDav = async (action: 'test' | 'upload' | 'download') => {
+    if (action === 'download') cancelWebDavAutoSync()
+    webdavBusyRef.current = true
     setWebdavBusy(true)
     setWebdavStatus(action === 'test' ? '正在测试连接…' : action === 'upload' ? '正在上传设置…' : '正在恢复设置…')
     try {
@@ -86,6 +104,7 @@ export function OptionsApp() {
     } catch (err) {
       setWebdavStatus(`失败：${err instanceof Error ? err.message : String(err)}`)
     } finally {
+      webdavBusyRef.current = false
       setWebdavBusy(false)
     }
   }
@@ -186,10 +205,18 @@ export function OptionsApp() {
         </section>
 
         <section class="option-card">
-          <h2>WebDAV 设置备份 / 恢复</h2>
+          <h2>WebDAV 设置备份 / 实时同步</h2>
           <p class="muted small">
-            通过标准 WebDAV PUT / GET 保存和恢复全部阅读设置（不含阅读进度）。支持坚果云、Nextcloud、Alist 等 WebDAV 服务。
+            通过标准 WebDAV PUT / GET 保存和恢复全部阅读设置（不含阅读进度）。开启自动同步后，每次设置保存会实时上传到云端；从云端读取后会立即应用到当前所有页面。
           </p>
+          <label class="check-row">
+            <span>自动同步（设置保存后实时上传到云端）</span>
+            <input
+              type="checkbox"
+              checked={!!settings.webdav.autoSync}
+              onChange={(e) => updateWebDav({ autoSync: (e.target as HTMLInputElement).checked })}
+            />
+          </label>
           <div class="field-label">WebDAV 地址</div>
           <input
             class="input"

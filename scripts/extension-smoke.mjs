@@ -135,7 +135,7 @@ try {
   await optPage.goto(`chrome-extension://${extId}/options.html`, { waitUntil: 'networkidle' })
   await optPage.waitForSelector('.option-card')
   const optText = await optPage.locator('body').innerText()
-  assert(optText.includes('WebDAV 设置备份 / 恢复'), '设置页缺少 WebDAV 区块')
+  assert(optText.includes('WebDAV 设置备份 / 实时同步'), '设置页缺少 WebDAV 区块')
   assert(optText.includes('悬浮阅读按钮'), '设置页缺少悬浮入口开关')
   assert(optText.includes('正文净化'), '设置页缺少净化区块')
   await optPage.screenshot({ path: resolve(artifacts, 'web-options.png') })
@@ -301,6 +301,27 @@ try {
   await page.locator('.lr-theme-dot').nth(6).click()
   log('自定义主题：背景色 #123456 即时生效')
 
+  // 6c. 阅读界面顶栏悬浮球开关：切换后持久化，再次进入按保存值显示/隐藏
+  await page.locator('[aria-label="关闭设置"]').click()
+  await revealMenu(page)
+  const floatToggle = page.locator('[aria-label="切换网页悬浮球显示"]')
+  await floatToggle.click()
+  let floatEnabled = await sw.evaluate(async () => {
+    const res = await chrome.storage.local.get('legado.settings.v2')
+    return res['legado.settings.v2']?.prefs?.showFloatingButton
+  })
+  assert(floatEnabled === false, '阅读界面悬浮球开关关闭后未持久化')
+  await floatToggle.click()
+  floatEnabled = await sw.evaluate(async () => {
+    const res = await chrome.storage.local.get('legado.settings.v2')
+    return res['legado.settings.v2']?.prefs?.showFloatingButton
+  })
+  assert(floatEnabled === true, '阅读界面悬浮球开关重新开启后未持久化')
+  log('阅读界面悬浮球开关：显示/隐藏切换即时生效并持久化')
+  await revealMenu(page)
+  await page.locator('.lr-topbar .lr-bar-btn', { hasText: '设置' }).click()
+  await page.waitForSelector('.lr-settings-drawer')
+
   // 7. WebDAV：测试连接 / 上传 / 修改后恢复
   await page.locator('[aria-label="WebDAV 地址"]').fill(davBase)
   await page.locator('[aria-label="WebDAV 账号"]').fill('user')
@@ -328,6 +349,29 @@ try {
   )
   assert(davStore.includes('"theme": 6'), 'WebDAV 上传内容缺少夜间主题设置')
   assert(davStore.includes('"fontSize": 20'), 'WebDAV 上传内容缺少字号 20 设置')
+  await page.locator('.lr-theme-dot').nth(4).click()
+  let autoSynced = false
+  const autoSyncDeadline = Date.now() + 5000
+  while (Date.now() < autoSyncDeadline) {
+    if (davStore.includes('"theme": 4')) {
+      autoSynced = true
+      break
+    }
+    await page.waitForTimeout(100)
+  }
+  assert(autoSynced, 'WebDAV 自动同步未在设置保存后上传新主题')
+  await page.locator('.lr-theme-dot').nth(6).click()
+  autoSynced = false
+  const restoreSyncDeadline = Date.now() + 5000
+  while (Date.now() < restoreSyncDeadline) {
+    if (davStore.includes('"theme": 6')) {
+      autoSynced = true
+      break
+    }
+    await page.waitForTimeout(100)
+  }
+  assert(autoSynced, 'WebDAV 自动同步未在第二次保存后上传')
+  log('WebDAV 自动同步：保存设置后实时上传云端')
   await page.locator('.lr-theme-dot').nth(0).click()
   const beforeRestore = await page
     .locator('.lr-overlay')
@@ -358,6 +402,7 @@ try {
   assert(stored?.readConfigs?.[0]?.theme === 6, '设置未持久化到 chrome.storage.local')
   assert(stored?.readConfigs?.[0]?.fontSize === 20, '字号未持久化到 chrome.storage.local')
   assert(stored?.webdav?.url === davBase, 'WebDAV 配置未持久化')
+  assert(stored?.webdav?.autoSync === true, 'WebDAV 自动同步开关未持久化')
   log('设置持久化：chrome.storage.local 中存在主题/字号/WebDAV 配置')
 
   // 9. 退出后刷新页面再次进入：自动应用保存的设置

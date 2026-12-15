@@ -299,6 +299,19 @@ export function SettingsDrawer({
           </section>
 
           <section class="lr-setting-group">
+            <div class="lr-group-title">页面悬浮球</div>
+            <Toggle
+              label="显示网页悬浮入口「阅」（退出阅读模式后生效）"
+              checked={prefs.showFloatingButton}
+              onChange={(v) =>
+                onPrefs((p) => {
+                  p.showFloatingButton = v
+                })
+              }
+            />
+          </section>
+
+          <section class="lr-setting-group">
             <div class="lr-group-title">正文净化</div>
             <Toggle
               label="启用净化（去广告/站点噪声）"
@@ -328,20 +341,16 @@ export function SettingsDrawer({
               <button class="lr-btn lr-btn-primary" onClick={onApplyPurify}>
                 应用净化规则
               </button>
-              <Toggle
-                label="显示网页悬浮入口"
-                checked={prefs.showFloatingButton}
-                onChange={(v) =>
-                  onPrefs((p) => {
-                    p.showFloatingButton = v
-                  })
-                }
-              />
             </div>
           </section>
 
           <section class="lr-setting-group">
-            <div class="lr-group-title">WebDAV 设置备份 / 恢复</div>
+            <div class="lr-group-title">WebDAV 设置备份 / 实时同步</div>
+            <Toggle
+              label="自动同步（设置保存后实时上传到云端）"
+              checked={!!settings.webdav.autoSync}
+              onChange={(v) => onWebDav({ autoSync: v })}
+            />
             <div class="lr-field-label">WebDAV 地址（如 https://dav.example.com ）</div>
             <input
               class="lr-input"
@@ -411,7 +420,8 @@ export function SettingsDrawer({
             恢复默认排版
           </button>
           <p class="lr-settings-note">
-            所有设置修改后立即生效并自动保存到 chrome.storage.local，下次进入阅读模式时自动应用。
+            所有设置修改后立即生效并自动保存到 chrome.storage.local；配置 WebDAV
+            并开启自动同步后，保存时会实时上传到云端，从云端读取后会立即应用。
           </p>
         </div>
       </aside>

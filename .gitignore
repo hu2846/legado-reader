@@ -2,7 +2,14 @@ node_modules/
 dist/
 artifacts/
 .ref/
-release/keys/
+tmp/
+.local/
+*.pem
+*.key
+*.p12
+*.pfx
+.env*
+*keystore*
 *.log
 .DS_Store
 Thumbs.db

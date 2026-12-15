@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createDefaultSettings } from '../src/shared/defaults'
+import { deepMerge } from '../src/shared/settings'
 import {
   basicAuthHeader,
   joinWebDavUrl,
@@ -14,6 +15,7 @@ const config: WebDavConfig = {
   username: 'user',
   password: 'pass',
   remotePath: '/legado-reader/settings.json',
+  autoSync: true,
 }
 
 afterEach(() => {
@@ -69,5 +71,17 @@ describe('WebDAV 设置备份 / 恢复接口', () => {
     const fail = await webdavTest(config)
     expect(fail.ok).toBe(false)
     expect(fail.status).toBe(401)
+  })
+
+  it('旧版设置没有 autoSync 字段时，合并默认配置后自动同步为开启', () => {
+    const merged = deepMerge(createDefaultSettings(), {
+      webdav: {
+        url: 'https://dav.example.com',
+        username: 'user',
+        password: 'pass',
+        remotePath: 'legado-reader/settings.json',
+      },
+    })
+    expect(merged.webdav.autoSync).toBe(true)
   })
 })

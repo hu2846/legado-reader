@@ -15,14 +15,14 @@
 | 当前网页的正文、标题、上下章链接、目录链接 | 仅在浏览器本地通过 `DOMParser` 解析、净化并显示 | 不存储网页正文 |
 | 阅读设置（主题、字体、字号、间距、宽度、亮度、净化规则、WebDAV 配置） | 本地保存并应用 | `chrome.storage.local` 的 `legado.settings.v2` |
 | 阅读进度（章节 URL 与滚动位置） | 本地保存、恢复阅读位置 | `chrome.storage.local` 的 `legado.progress.v1` |
-| WebDAV 账号与密码 | 仅在用户主动点击「上传设置 / 恢复设置 / 测试连接」时，用于向用户自己配置的 WebDAV 服务器发起请求 | 本地 `chrome.storage.local`；不会发送给开发者或其他第三方 |
+| WebDAV 账号与密码 | 仅在用户配置 WebDAV 后，于主动测试 / 上传 / 恢复或开启自动同步时，用于向用户自己配置的 WebDAV 服务器发起请求 | 本地 `chrome.storage.local`；不会发送给开发者或其他第三方 |
 
 ## 3. 网络请求说明
 
 本扩展仅在以下情况下发起网络请求：
 
 1. 用户点击「上一章 / 下一章 / 目录」时，由后台 Service Worker 请求当前小说网站上的对应链接（用于无刷新加载章节或目录）。
-2. 用户配置并主动使用 WebDAV 备份/恢复时，请求用户填写的 WebDAV 地址。
+2. 用户配置 WebDAV 并主动使用备份/恢复或开启自动同步时，请求用户填写的 WebDAV 地址；保存设置后会自动上传设置 JSON，从云端读取后立即在本地应用。
 3. 用户选择自定义字体 URL 时，由浏览器加载该字体文件。
 
 所有请求均由用户操作触发或由当前页面链接决定，不包含开发者埋点或数据回传。
@@ -45,9 +45,9 @@
 
 ## 7. 用户控制
 
-- 可在扩展设置页关闭悬浮入口，或清除阅读进度 / 恢复默认设置。
+- 可在阅读器顶栏或扩展设置页关闭悬浮入口；可在扩展设置页清除阅读进度 / 恢复默认设置。
 - 可随时卸载扩展以删除本地保存的设置与进度。
-- WebDAV 配置与备份文件由用户自行管理。
+- WebDAV 配置与备份文件由用户自行管理，可在 WebDAV 面板关闭自动同步。
 
 ## 8. 变更与联系
 
@@ -57,4 +57,4 @@
 
 ## English Summary
 
-Legado Reader is a web novel reader browser extension. It processes page content locally in your browser and does **not** collect, transmit, sell, or share personal data. Settings and reading progress are stored locally via `chrome.storage.local`. WebDAV credentials are stored locally and used only to contact the WebDAV server you configure when you explicitly test, upload, or restore settings. Network requests are limited to fetching chapter/catalog links from the current novel site, loading a custom font URL you provide, and WebDAV requests to your own server.
+Legado Reader is a web novel reader browser extension. It processes page content locally in your browser and does **not** collect, transmit, sell, or share personal data. Settings and reading progress are stored locally via `chrome.storage.local`. WebDAV credentials are stored locally and used only to contact the WebDAV server you configure when you explicitly test, upload, restore, or enable automatic sync for settings. Network requests are limited to fetching chapter/catalog links from the current novel site, loading a custom font URL you provide, and WebDAV requests to your own server.

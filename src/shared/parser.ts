@@ -48,6 +48,13 @@ const ALWAYS_REMOVE_SELECTORS = [
   '.entry-header',
   '.post-navigation',
   '.yarpp-related',
+  '.advads',
+  '[class*="advads"]',
+  '[id*="advads"]',
+  '[class*="advanced-ads"]',
+  '[id*="advanced-ads"]',
+  '[class*="advanced_ads"]',
+  '[id*="advanced_ads"]',
 ]
 
 const CONTENT_CANDIDATE_SELECTORS = [
@@ -177,6 +184,49 @@ export function applyReplaceRules(line: string, rules: ReplaceRule[]): string {
   return cleanText(out)
 }
 
+const SCRIPT_CODE_STRONG_PATTERNS: RegExp[] = [
+  /\b(?:window|document|globalThis)\.[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*\s*=/,
+  /\b(?:window|document|globalThis)\.(?:readyState|addEventListener|removeEventListener|write|writeln|getElementById|querySelector|querySelectorAll|createElement|createTextNode|currentScript|body|head|location|cookie|domain)\b/,
+  /\baddEventListener\s*\(/,
+  /[A-Za-z_$][\w$]*\s*=\s*function\s*\(/,
+  /^\s*=\s*function\s*\(/,
+  /^\(?\s*function\s*\(/,
+  /\bfunction\s*\([^)]*\)\s*\{/,
+  /\b(?:var|const)\s+[A-Za-z_$][\w$]*\s*=/,
+  /\breadyState\b/,
+  /\b(?:adsbygoogle|googletag|atOptions|advanced_ads_ready|ads_ready|googletagmanager|dataLayer|pbjs)\b/i,
+  /\bnew\s+(?:Date|Image|XMLHttpRequest|MutationObserver|IntersectionObserver|Function)\s*\(/,
+  /=>\s*(?:\{|\(|[A-Za-z_$])/,
+  /&lt;\/?script\b|<\/?script\b/i,
+]
+
+/**
+ * 某些移动浏览器 / 广告脚本会把 JavaScript 源码作为普通文本节点塞进正文，
+ * 这类内容不一定还有 <script> 节点可删，因此在文本层再做一次代码特征过滤。
+ * 规则只匹配明确的脚本语法，避免误伤包含少量英文或标点的小说正文。
+ */
+export function looksLikeScriptCode(raw: string): boolean {
+  const text = cleanText(raw)
+  if (!text) return false
+  if (SCRIPT_CODE_STRONG_PATTERNS.some((re) => re.test(text))) return true
+
+  const compact = text.replace(/\s+/g, '')
+  if (compact.length >= 2 && /^[{}()[\];,.]+$/.test(compact)) return true
+  if (/^(?:return|throw|break|continue)\b/.test(text) && text.length < 160) return true
+
+  const codeMarks = (text.match(/[{}()[\]=<>!&|;]/g) || []).length
+  const jsKeywords =
+    text.match(/\b(?:var|const|function|return|typeof|instanceof|undefined|async|await|try|catch|throw|new)\b/g) ||
+    []
+  const stringLiterals = text.match(/(["'])(?:\\.|(?!\1).){0,200}\1/g) || []
+
+  if (codeMarks >= 3 && (jsKeywords.length >= 1 || stringLiterals.length >= 1)) return true
+  if (codeMarks >= 6 && /[=;{}]/.test(text)) return true
+  if (jsKeywords.length >= 3 && codeMarks >= 2) return true
+  if (stringLiterals.length >= 2 && codeMarks >= 2) return true
+  return false
+}
+
 function removeNoise(root: Element, prefs: PurifyPrefs): void {
   for (const sel of ALWAYS_REMOVE_SELECTORS) {
     safeQueryAll(root, sel).forEach((el) => el.remove())
@@ -193,6 +243,15 @@ function removeNoise(root: Element, prefs: PurifyPrefs): void {
     const style = (el.getAttribute('style') || '').toLowerCase()
     if (/display\s*:\s*none|visibility\s*:\s*hidden/.test(style)) el.remove()
   })
+  // 在清理后的正文副本中剔除被浏览器当作普通文本渲染的脚本源码。
+  const leafCandidates = safeQueryAll(
+    root,
+    'p, div, pre, code, span, section, article, blockquote, li, td, h1, h2, h3, h4, h5, h6',
+  )
+  for (const el of leafCandidates) {
+    if (el.children.length > 0) continue
+    if (looksLikeScriptCode(el.textContent || '')) el.remove()
+  }
 }
 
 function cloneCleaned(root: Element, prefs: PurifyPrefs): Element {
@@ -538,9 +597,12 @@ export function extractChapter(
   for (const raw of rawLines) {
     let line = cleanText(raw)
     if (!line) continue
+    // 脚本源码不是小说正文：即使关闭净化，也不能把广告 JS 当作章节文字显示。
+    if (looksLikeScriptCode(line)) continue
     if (purify.enabled) {
       line = applyReplaceRules(line, replaces)
       if (!line) continue
+      if (looksLikeScriptCode(line)) continue
       if (line.length < 120 && BUILTIN_NOISE_LINE.test(line)) continue
       if (NAV_ONLY_LINE.test(line)) continue
     }

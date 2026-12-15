@@ -1,8 +1,9 @@
 import { cloneSettings, createDefaultSettings } from './defaults'
-import { extApi } from './ext'
+import { extApi, hasExtensionRuntime, sendRuntimeMessage } from './ext'
 import type { ReaderSettings } from './types'
 
 export const STORAGE_KEY = 'legado.settings.v2'
+const AUTO_SYNC_DELAY_MS = 700
 const hasExtensionStorage = (): boolean => !!extApi?.storage?.local
 
 export function deepMerge<T>(base: T, patch: unknown): T {
@@ -55,7 +56,98 @@ function notifyLocal(settings: ReaderSettings): void {
   listeners.forEach((fn) => fn(settings))
 }
 
-export async function saveSettings(settings: ReaderSettings): Promise<void> {
+export interface WebDavSyncState {
+  status: 'idle' | 'syncing' | 'ok' | 'error'
+  message: string
+  at: number
+}
+
+type SyncListener = (state: WebDavSyncState) => void
+const syncListeners = new Set<SyncListener>()
+let lastSyncState: WebDavSyncState = { status: 'idle', message: '', at: 0 }
+
+export function subscribeWebDavSync(fn: SyncListener): () => void {
+  syncListeners.add(fn)
+  return () => syncListeners.delete(fn)
+}
+
+export function getWebDavSyncState(): WebDavSyncState {
+  return lastSyncState
+}
+
+function notifySyncStatus(status: WebDavSyncState['status'], message: string): void {
+  lastSyncState = { status, message, at: Date.now() }
+  syncListeners.forEach((fn) => fn(lastSyncState))
+}
+
+let autoSyncTimer: ReturnType<typeof setTimeout> | null = null
+let pendingAutoSync: ReaderSettings | null = null
+let autoSyncInFlight = false
+let autoSyncGeneration = 0
+
+function clearAutoSyncTimer(): void {
+  if (autoSyncTimer) {
+    clearTimeout(autoSyncTimer)
+    autoSyncTimer = null
+  }
+}
+
+export function cancelWebDavAutoSync(): void {
+  autoSyncGeneration += 1
+  clearAutoSyncTimer()
+  pendingAutoSync = null
+}
+
+async function flushWebDavAutoSync(generation: number): Promise<void> {
+  if (generation !== autoSyncGeneration || autoSyncInFlight) return
+  const settings = pendingAutoSync
+  pendingAutoSync = null
+  if (!settings) return
+  const config = settings.webdav
+  if (!config?.url?.trim() || !config.autoSync) return
+  autoSyncInFlight = true
+  notifySyncStatus('syncing', '正在自动同步设置到云端…')
+  try {
+    const res = await sendRuntimeMessage<{ ok: boolean; status?: number; error?: string }>({
+      type: 'WEBDAV_UPLOAD',
+      config,
+      settings,
+    })
+    if (generation !== autoSyncGeneration) return
+    if (res?.ok) {
+      notifySyncStatus('ok', `云端已同步（HTTP ${res.status ?? 200}）`)
+    } else {
+      notifySyncStatus('error', `自动同步失败：${res?.error || '未知错误'}`)
+    }
+  } catch (err) {
+    if (generation === autoSyncGeneration) {
+      notifySyncStatus('error', `自动同步失败：${err instanceof Error ? err.message : String(err)}`)
+    }
+  } finally {
+    autoSyncInFlight = false
+    if (generation === autoSyncGeneration && pendingAutoSync) {
+      clearAutoSyncTimer()
+      autoSyncTimer = setTimeout(() => {
+        autoSyncTimer = null
+        void flushWebDavAutoSync(generation)
+      }, 150)
+    }
+  }
+}
+
+export function scheduleWebDavAutoSync(settings: ReaderSettings): void {
+  const config = settings.webdav
+  if (!config?.autoSync || !config.url?.trim() || !hasExtensionRuntime()) return
+  pendingAutoSync = cloneSettings(settings)
+  clearAutoSyncTimer()
+  const generation = autoSyncGeneration
+  autoSyncTimer = setTimeout(() => {
+    autoSyncTimer = null
+    void flushWebDavAutoSync(generation)
+  }, AUTO_SYNC_DELAY_MS)
+}
+
+async function writeSettings(settings: ReaderSettings): Promise<void> {
   const clean = cloneSettings(settings)
   try {
     if (hasExtensionStorage()) {
@@ -69,9 +161,16 @@ export async function saveSettings(settings: ReaderSettings): Promise<void> {
   notifyLocal(clean)
 }
 
+export async function saveSettings(settings: ReaderSettings): Promise<void> {
+  await writeSettings(settings)
+  scheduleWebDavAutoSync(settings)
+}
+
 export async function saveSettingsFromRemote(settings: ReaderSettings): Promise<ReaderSettings> {
   const merged = deepMerge(createDefaultSettings(), settings)
-  await saveSettings(merged)
+  // 云端恢复后不再反向上传，避免旧定时任务覆盖刚从云端读到的数据。
+  cancelWebDavAutoSync()
+  await writeSettings(merged)
   return merged
 }
 

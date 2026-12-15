@@ -215,6 +215,7 @@ export function createDefaultWebDav(): WebDavConfig {
     username: '',
     password: '',
     remotePath: 'legado-reader/settings.json',
+    autoSync: true,
   }
 }
 

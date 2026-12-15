@@ -7,6 +7,7 @@ import {
   applyReplaceRules,
   extractCatalog,
   extractChapter,
+  looksLikeScriptCode,
   parseReplaceRules,
 } from '../src/shared/parser'
 
@@ -80,6 +81,49 @@ describe('网页小说章节识别与净化', () => {
     expect(links[0].title).toBe('第1章 初入青石巷')
     expect(links[0].url).toBe('https://novel.example.com/book/1/chapter1.html')
     expect(links[3].title).toBe('第4章 雨落青瓦')
+  })
+
+  it('识别被渲染成正文文本的广告 JavaScript 源码，且不误伤普通中文段落', () => {
+    expect(looksLikeScriptCode('window.advanced_ads_ready=function(e,a)')).toBe(true)
+    expect(looksLikeScriptCode('{a=all"complete";var')).toBe(true)
+    expect(looksLikeScriptCode('d=function(e)')).toBe(true)
+    expect(looksLikeScriptCode('{return"interactive"===a?"loading"!==e:"complete"===e};d(')).toBe(true)
+    expect(looksLikeScriptCode('document.readyState)?')).toBe(true)
+    expect(looksLikeScriptCode('e():document.addEventListener("readystatechange",(function(a)')).toBe(true)
+    expect(looksLikeScriptCode('{d(a.target.readyState)&&e()')).toBe(true)
+    expect(looksLikeScriptCode('})')).toBe(true)
+    expect(looksLikeScriptCode('他说：window 是窗户，document 是文件，这些词在故事里只是普通文字。')).toBe(false)
+    expect(looksLikeScriptCode('暮色落在青石巷口，风从屋檐下穿过，带着潮湿的桂花香。')).toBe(false)
+  })
+
+  it('剔除正文内被当作普通段落渲染的广告脚本，关闭净化时也生效', () => {
+    const html = `<!doctype html><html><head><title>第 37 章 起步 – 示例站</title></head><body>
+      <article class="post">
+        <h1 class="entry-title">第 37 章 起步</h1>
+        <div class="entry-content">
+          <p class="wp-block-paragraph">这是正常的第一段正文。</p>
+          <p>window.advanced_ads_ready=function(e,a)</p>
+          <p>{a=all"complete";var</p>
+          <p>d=function(e)</p>
+          <p>{return"interactive"===a?"loading"!==e:"complete"===e};d(</p>
+          <p>document.readyState)?</p>
+          <p>e():document.addEventListener("readystatechange",(function(a)</p>
+          <p>{d(a.target.readyState)&&e()}</p>
+          <p>})</p>
+          <p>这是正常的第二段正文。</p>
+          <div class="advads"><p>广告容器内的内容不应出现</p></div>
+        </div>
+      </article>
+    </body></html>`
+    const url = 'https://zhaoze.net/chapter-37'
+    const enabled = extractChapter(parseHTML(html).document as unknown as Document, url, createDefaultPurify())
+    expect(enabled.paragraphs).toEqual(['这是正常的第一段正文。', '这是正常的第二段正文。'])
+    const disabled = extractChapter(
+      parseHTML(html).document as unknown as Document,
+      url,
+      { ...createDefaultPurify(), enabled: false },
+    )
+    expect(disabled.paragraphs).toEqual(['这是正常的第一段正文。', '这是正常的第二段正文。'])
   })
 })
 

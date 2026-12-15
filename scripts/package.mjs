@@ -136,12 +136,13 @@ const installNotes = `Legado Reader v${version} 安装说明
 
 4) 数据与备份
    - 设置保存在 chrome.storage.local（legado.settings.v2）；阅读进度保存在 legado.progress.v1。
-   - 在阅读器「设置 → WebDAV 设置备份 / 恢复」或扩展设置页配置 WebDAV 后，可上传/恢复全部设置。
+   - 在阅读器「设置 → WebDAV 设置备份 / 实时同步」或扩展设置页配置 WebDAV 后，可上传/恢复全部设置。
+   - 开启自动同步后，每次保存设置都会实时上传云端；从云端读取后会立即应用。
 
 5) CRX 安装包（可选）
    - legado-reader-chrome-v${version}.crx 由本机 Edge 使用项目密钥签名生成，可用于企业内部策略分发或支持 CRX 的 Chromium 环境。
    - Chrome / Edge 官方桌面版通常会阻止直接安装非商店来源的 CRX；普通安装仍推荐使用上面的解压目录或上传商店。
-   - 签名密钥位于 release/keys/legado-reader.pem，仅自己保存，不要公开或放进分发包，否则他人可冒用同一扩展 ID。
+   - 签名凭据仅由发布者本地妥善保管，不应上传到代码仓库或安装包中。
 `
 writeFileSync(resolve(releaseDir, 'README-安装说明.txt'), installNotes, 'utf8')
 

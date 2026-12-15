@@ -11,7 +11,14 @@ import { hasExtensionRuntime, sendRuntimeMessage } from '../shared/ext'
 import { extractCatalog, extractChapter } from '../shared/parser'
 import { getProgress, saveProgress } from '../shared/progress'
 import { clamp, clampFloatPosition } from '../shared/readerMath'
-import { loadSettings, saveSettings, saveSettingsFromRemote, subscribeSettings } from '../shared/settings'
+import {
+  cancelWebDavAutoSync,
+  loadSettings,
+  saveSettings,
+  saveSettingsFromRemote,
+  subscribeSettings,
+  subscribeWebDavSync,
+} from '../shared/settings'
 import type {
   CatalogLink,
   ExtractedChapter,
@@ -81,6 +88,7 @@ export function ReaderOverlay() {
   const lastScrollTopRef = useRef(0)
   const scrollPctRef = useRef(0)
   const menuOpenRef = useRef(false)
+  const webdavBusyRef = useRef(false)
   const floatDragRef = useRef<{
     pointerId: number
     startX: number
@@ -307,6 +315,13 @@ export function ReaderOverlay() {
   }, [toggleReader])
 
   useEffect(() => {
+    return subscribeWebDavSync((state) => {
+      if (webdavBusyRef.current || !state.message) return
+      setWebdavStatus(state.message)
+    })
+  }, [])
+
+  useEffect(() => {
     const onVisibility = () => {
       if (document.visibilityState === 'hidden') persistProgressNow()
     }
@@ -452,6 +467,15 @@ export function ReaderOverlay() {
     void saveSettings(next)
   }
 
+  const toggleFloatingButton = () => {
+    const next = cloneSettings(settingsRef.current)
+    next.prefs.showFloatingButton = !next.prefs.showFloatingButton
+    settingsRef.current = next
+    setSettings(next)
+    void saveSettings(next)
+    showToast(next.prefs.showFloatingButton ? '悬浮球已显示（退出阅读模式后可见）' : '悬浮球已隐藏')
+  }
+
   const onFloatPointerDown = (e: PointerEvent) => {
     if (e.pointerType === 'mouse' && e.button !== 0) return
     const el = e.currentTarget as HTMLButtonElement
@@ -519,6 +543,8 @@ export function ReaderOverlay() {
   }
 
   const runWebDav = async (action: 'test' | 'upload' | 'download') => {
+    if (action === 'download') cancelWebDavAutoSync()
+    webdavBusyRef.current = true
     setWebdavBusy(true)
     setWebdavStatus(action === 'test' ? '正在测试连接…' : action === 'upload' ? '正在上传设置…' : '正在恢复设置…')
     try {
@@ -550,6 +576,7 @@ export function ReaderOverlay() {
     } catch (err) {
       setWebdavStatus(`失败：${err instanceof Error ? err.message : String(err)}`)
     } finally {
+      webdavBusyRef.current = false
       setWebdavBusy(false)
     }
   }
@@ -630,6 +657,15 @@ export function ReaderOverlay() {
                 title="切换正文净化"
               >
                 净化{settings.prefs.purify.enabled ? '·开' : '·关'}
+              </button>
+              <button
+                class={`lr-bar-btn ${settings.prefs.showFloatingButton ? 'lr-active' : ''}`}
+                onClick={toggleFloatingButton}
+                aria-label="切换网页悬浮球显示"
+                aria-pressed={settings.prefs.showFloatingButton}
+                title={settings.prefs.showFloatingButton ? '隐藏网页悬浮球' : '显示网页悬浮球'}
+              >
+                悬浮
               </button>
               <button class="lr-bar-btn" onClick={() => void openCatalog()}>
                 目录

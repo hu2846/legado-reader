@@ -55,6 +55,8 @@ export interface WebDavConfig {
   username: string
   password: string
   remotePath: string
+  /** 保存设置后是否自动上传到 WebDAV 云端 */
+  autoSync: boolean
 }
 
 export interface Prefs {

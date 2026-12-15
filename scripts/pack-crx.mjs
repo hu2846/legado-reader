@@ -1,6 +1,6 @@
 import { spawnSync } from 'node:child_process'
 import { createHash, createPublicKey, generateKeyPairSync } from 'node:crypto'
-import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 
 const root = process.cwd()
@@ -13,9 +13,18 @@ if (!existsSync(manifestPath)) {
 const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
 const version = manifest.version
 const releaseDir = resolve(root, 'release')
-const keyDir = resolve(releaseDir, 'keys')
+const keyDir = resolve(root, '.local')
 mkdirSync(keyDir, { recursive: true })
-const keyPath = resolve(keyDir, 'legado-reader.pem')
+let keyPath = process.env.CRX_KEY_PATH ? resolve(process.env.CRX_KEY_PATH) : ''
+if (!keyPath && existsSync(keyDir)) {
+  const candidates = readdirSync(keyDir).filter((name) => /\.(pem|key)$/i.test(name))
+  if (candidates.length > 1) {
+    console.error('multiple signing keys found in .local; set CRX_KEY_PATH explicitly')
+    process.exit(1)
+  }
+  if (candidates.length === 1) keyPath = resolve(keyDir, candidates[0])
+}
+if (!keyPath) keyPath = resolve(keyDir, 'key.pem')
 
 if (!existsSync(keyPath)) {
   const { privateKey } = generateKeyPairSync('rsa', {
