@@ -1,0 +1,88 @@
+export interface Spacing {
+  letter: number
+  line: number
+  paragraph: number
+}
+
+export interface PaddingConfig {
+  top: number
+  bottom: number
+  left: number
+  right: number
+  topBottomLinked: boolean
+}
+
+export interface ReadConfig {
+  name: string
+  theme: number
+  font: number
+  customFontName: string
+  customFontUrl: string
+  fontSize: number
+  readWidth: number
+  spacing: Spacing
+  paragraphIndent: string
+  textFullJustify: boolean
+  textBottomJustify: boolean
+  hangingPunctuation: boolean
+  bgAlpha: number
+  padding: PaddingConfig
+}
+
+export interface PurifyPrefs {
+  /** 是否启用正文净化 */
+  enabled: boolean
+  /** 需要从正文容器移除的 CSS 选择器，每行一个 */
+  removeSelectors: string
+  /** 自定义正则替换规则，每行一条：pattern=>replacement */
+  replaceRules: string
+}
+
+export interface WebDavConfig {
+  url: string
+  username: string
+  password: string
+  remotePath: string
+}
+
+export interface Prefs {
+  styleIndex: number
+  readStyleIndex: number
+  shareLayout: boolean
+  brightnessDay: number
+  brightnessNight: number
+  showFloatingButton: boolean
+  purify: PurifyPrefs
+  autoReadSpeed: number
+  chineseConverter: 0 | 1 | 2
+}
+
+export interface ReaderSettings {
+  readConfigs: ReadConfig[]
+  prefs: Prefs
+  webdav: WebDavConfig
+}
+
+export interface CatalogLink {
+  title: string
+  url: string
+}
+
+export interface ExtractedChapter {
+  url: string
+  host: string
+  pageTitle: string
+  chapterTitle: string
+  paragraphs: string[]
+  prevUrl: string
+  nextUrl: string
+  catalogUrl: string
+  catalogLinks: CatalogLink[]
+}
+
+export interface ReadingProgress {
+  scrollTop: number
+  scrollRatio: number
+  updatedAt: number
+  chapterTitle?: string
+}

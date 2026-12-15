@@ -1,0 +1,274 @@
+import { useEffect, useRef, useState } from 'preact/hooks'
+import {
+  cloneSettings,
+  createDefaultSettings,
+} from '../../shared/defaults'
+import { sendRuntimeMessage } from '../../shared/ext'
+import { clearProgress } from '../../shared/progress'
+import {
+  loadSettings,
+  saveSettings,
+  saveSettingsFromRemote,
+} from '../../shared/settings'
+import type { Prefs, ReaderSettings, WebDavConfig } from '../../shared/types'
+
+export function OptionsApp() {
+  const [settings, setSettings] = useState<ReaderSettings>(createDefaultSettings())
+  const [loaded, setLoaded] = useState(false)
+  const [toast, setToast] = useState('')
+  const [webdavBusy, setWebdavBusy] = useState(false)
+  const [webdavStatus, setWebdavStatus] = useState('')
+  const settingsRef = useRef(settings)
+  const toastTimer = useRef<number | null>(null)
+  settingsRef.current = settings
+
+  useEffect(() => {
+    void loadSettings().then((s) => {
+      settingsRef.current = s
+      setSettings(s)
+      setLoaded(true)
+    })
+  }, [])
+
+  const showToast = (msg: string) => {
+    setToast(msg)
+    if (toastTimer.current) window.clearTimeout(toastTimer.current)
+    toastTimer.current = window.setTimeout(() => setToast(''), 2200)
+  }
+
+  const persist = (next: ReaderSettings) => {
+    settingsRef.current = next
+    setSettings(next)
+    void saveSettings(next)
+  }
+
+  const updatePrefs = (updater: (prefs: Prefs) => void) => {
+    const next = cloneSettings(settingsRef.current)
+    updater(next.prefs)
+    persist(next)
+  }
+
+  const updateWebDav = (patch: Partial<WebDavConfig>) => {
+    const next = cloneSettings(settingsRef.current)
+    next.webdav = { ...next.webdav, ...patch }
+    persist(next)
+  }
+
+  const runWebDav = async (action: 'test' | 'upload' | 'download') => {
+    setWebdavBusy(true)
+    setWebdavStatus(action === 'test' ? '正在测试连接…' : action === 'upload' ? '正在上传设置…' : '正在恢复设置…')
+    try {
+      const s = settingsRef.current
+      let res: any
+      if (action === 'upload') {
+        res = await sendRuntimeMessage({ type: 'WEBDAV_UPLOAD', config: s.webdav, settings: s })
+      } else if (action === 'download') {
+        res = await sendRuntimeMessage({ type: 'WEBDAV_DOWNLOAD', config: s.webdav })
+      } else {
+        res = await sendRuntimeMessage({ type: 'WEBDAV_TEST', config: s.webdav })
+      }
+      if (!res?.ok) {
+        setWebdavStatus(`失败：${res?.error || '未知错误'}`)
+        return
+      }
+      if (action === 'download' && res.settings) {
+        const merged = await saveSettingsFromRemote(res.settings)
+        settingsRef.current = merged
+        setSettings(merged)
+        setWebdavStatus('已从 WebDAV 恢复设置并保存')
+        showToast('设置已恢复')
+      } else if (action === 'test') {
+        setWebdavStatus(`连接成功（HTTP ${res.status}）`)
+      } else {
+        setWebdavStatus(`上传成功（HTTP ${res.status}）`)
+        showToast('设置已上传')
+      }
+    } catch (err) {
+      setWebdavStatus(`失败：${err instanceof Error ? err.message : String(err)}`)
+    } finally {
+      setWebdavBusy(false)
+    }
+  }
+
+  const resetSettings = async () => {
+    const defaults = createDefaultSettings()
+    await saveSettings(defaults)
+    settingsRef.current = defaults
+    setSettings(defaults)
+    setWebdavStatus('')
+    showToast('全部设置已恢复默认值')
+  }
+
+  const clearReadingProgress = async () => {
+    await clearProgress()
+    showToast('阅读进度已清除')
+  }
+
+  if (!loaded) {
+    return <div class="options-page">正在加载设置…</div>
+  }
+
+  return (
+    <div class="options-page">
+      <header class="options-header">
+        <div>
+          <h1>Legado Reader · 网页小说阅读器设置</h1>
+          <p class="sub">
+            在任意小说章节页点击浏览器工具栏图标或页面右下角「阅」悬浮按钮，即可进入阅读模式。
+          </p>
+        </div>
+      </header>
+
+      <main class="options-main">
+        <section class="option-card">
+          <h2>快捷入口与阅读行为</h2>
+          <label class="check-row">
+            <span>在网页上显示悬浮阅读按钮（右下角「阅」）</span>
+            <input
+              type="checkbox"
+              checked={settings.prefs.showFloatingButton}
+              onChange={(e) => {
+                const checked = (e.target as HTMLInputElement).checked
+                updatePrefs((p) => {
+                  p.showFloatingButton = checked
+                })
+              }}
+            />
+          </label>
+          <p class="muted small">
+            浏览器工具栏图标始终可用：点击一次进入阅读模式，再点一次退出。阅读主题、字体、字号、字距、行距、段距、页面宽度、亮度可在阅读器右上角「设置」里调整；改动即时生效并自动保存，下次进入自动应用。
+          </p>
+        </section>
+
+        <section class="option-card">
+          <h2>正文净化</h2>
+          <label class="check-row">
+            <span>启用正文净化（去广告 / 站点噪声 / 推荐区块）</span>
+            <input
+              type="checkbox"
+              checked={settings.prefs.purify.enabled}
+              onChange={(e) => {
+                const checked = (e.target as HTMLInputElement).checked
+                updatePrefs((p) => {
+                  p.purify.enabled = checked
+                })
+              }}
+            />
+          </label>
+          <div class="field-label">移除选择器（每行一个 CSS 选择器）</div>
+          <textarea
+            class="textarea"
+            rows={6}
+            value={settings.prefs.purify.removeSelectors}
+            onInput={(e) => {
+              const value = (e.target as HTMLTextAreaElement).value
+              updatePrefs((p) => {
+                p.purify.removeSelectors = value
+              })
+            }}
+          />
+          <div class="field-label">自定义替换规则（每行一条：正则=&gt;替换文本）</div>
+          <textarea
+            class="textarea"
+            rows={4}
+            placeholder={'示例：\n第\\d+章.*广告=>\n请收藏本站=>'}
+            value={settings.prefs.purify.replaceRules}
+            onInput={(e) => {
+              const value = (e.target as HTMLTextAreaElement).value
+              updatePrefs((p) => {
+                p.purify.replaceRules = value
+              })
+            }}
+          />
+          <p class="muted small">
+            规则保存后，在阅读器顶部点击「净化」或设置面板「应用净化规则」即可对当前章节重新提取。
+          </p>
+        </section>
+
+        <section class="option-card">
+          <h2>WebDAV 设置备份 / 恢复</h2>
+          <p class="muted small">
+            通过标准 WebDAV PUT / GET 保存和恢复全部阅读设置（不含阅读进度）。支持坚果云、Nextcloud、Alist 等 WebDAV 服务。
+          </p>
+          <div class="field-label">WebDAV 地址</div>
+          <input
+            class="input"
+            type="url"
+            placeholder="https://dav.example.com "
+            value={settings.webdav.url}
+            onInput={(e) => updateWebDav({ url: (e.target as HTMLInputElement).value })}
+          />
+          <div class="two-cols">
+            <div>
+              <div class="field-label">账号</div>
+              <input
+                class="input"
+                type="text"
+                value={settings.webdav.username}
+                onInput={(e) => updateWebDav({ username: (e.target as HTMLInputElement).value })}
+              />
+            </div>
+            <div>
+              <div class="field-label">密码 / 应用密码</div>
+              <input
+                class="input"
+                type="password"
+                value={settings.webdav.password}
+                onInput={(e) => updateWebDav({ password: (e.target as HTMLInputElement).value })}
+              />
+            </div>
+          </div>
+          <div class="field-label">远程文件路径</div>
+          <input
+            class="input"
+            type="text"
+            value={settings.webdav.remotePath}
+            onInput={(e) => updateWebDav({ remotePath: (e.target as HTMLInputElement).value })}
+          />
+          <div class="action-row">
+            <button disabled={webdavBusy} onClick={() => void runWebDav('test')}>
+              测试连接
+            </button>
+            <button class="primary" disabled={webdavBusy} onClick={() => void runWebDav('upload')}>
+              上传设置
+            </button>
+            <button disabled={webdavBusy} onClick={() => void runWebDav('download')}>
+              从 WebDAV 恢复设置
+            </button>
+          </div>
+          {webdavStatus && <div class="status-line">{webdavStatus}</div>}
+        </section>
+
+        <section class="option-card">
+          <h2>本地数据</h2>
+          <div class="action-row">
+            <button onClick={() => void clearReadingProgress()}>清除阅读进度</button>
+            <button onClick={() => void resetSettings()}>恢复默认设置</button>
+          </div>
+          <p class="muted small">
+            阅读设置保存在 chrome.storage.local（legado.settings.v2），阅读进度按章节 URL 保存在 legado.progress.v1。
+          </p>
+        </section>
+
+        <section class="option-card">
+          <h2>安装与跨浏览器 / 手机端说明</h2>
+          <ul class="install-steps">
+            <li>
+              <strong>Chrome / Edge（Windows、macOS、Linux）：</strong>打开 <code>chrome://extensions</code>（Edge：<code>edge://extensions</code>），开启开发者模式，点击「加载已解压的扩展程序」，选择 <code>dist/chrome</code>。
+            </li>
+            <li>
+              <strong>Firefox（Windows、macOS、Linux）：</strong>打开 <code>about:debugging#/runtime/this-firefox</code>，点击「临时载入附加组件」，选择 <code>dist/firefox/manifest.json</code>；长期安装需使用 <code>web-ext build</code> 打包并签名。
+            </li>
+            <li>
+              <strong>Firefox Android：</strong>通过 <code>about:debugging</code> 临时加载 <code>dist/firefox</code> 或安装签名后的 <code>.xpi</code>，阅读器为响应式触控布局。
+            </li>
+            <li>
+              <strong>Chrome Android / Edge Android：</strong>官方移动版浏览器暂不支持加载任意第三方扩展（这是浏览器平台限制）；移动端阅读请使用 Firefox Android 加载本扩展。<code>npm run dev</code> 可用于预览设置页与响应式界面样式。
+            </li>
+          </ul>
+        </section>
+      </main>
+      {toast && <div class="toast">{toast}</div>}
+    </div>
+  )
+}

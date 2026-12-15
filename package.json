@@ -1,0 +1,38 @@
+{
+  "name": "legado-reader-extension",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "node scripts/build.mjs",
+    "build:chrome": "node scripts/build.mjs chrome",
+    "build:firefox": "node scripts/build.mjs firefox",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "verify": "node scripts/verify-dist.mjs",
+    "smoke": "node scripts/extension-smoke.mjs",
+    "extension:smoke": "node scripts/extension-smoke.mjs",
+    "package": "node scripts/package.mjs",
+    "release": "npm run build && npm run verify && npm run package && npm run crx && npm run package",
+    "crx": "node scripts/pack-crx.mjs",
+    "gen:icons": "node scripts/gen-icons.mjs"
+  },
+  "dependencies": {
+    "dexie": "^4.0.11",
+    "preact": "^10.26.4"
+  },
+  "devDependencies": {
+    "@preact/preset-vite": "^2.10.1",
+    "@types/chrome": "^0.0.323",
+    "@types/node": "^22.15.0",
+    "adm-zip": "^0.6.1",
+    "esbuild": "^0.28.2",
+    "fake-indexeddb": "^6.0.1",
+    "linkedom": "^0.18.15",
+    "playwright-core": "^1.66.0",
+    "typescript": "^5.8.3",
+    "vite": "^6.3.5",
+    "vitest": "^3.1.3"
+  }
+}

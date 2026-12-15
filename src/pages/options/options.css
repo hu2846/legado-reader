@@ -1,0 +1,147 @@
+.options-page {
+  min-height: 100vh;
+  padding: 26px 20px 60px;
+  background: var(--c-bg);
+  color: var(--c-text);
+}
+
+.options-header,
+.options-main {
+  max-width: 860px;
+  margin: 0 auto;
+}
+
+.options-header {
+  margin-bottom: 22px;
+}
+
+.options-header h1 {
+  margin: 0 0 6px;
+  font-size: 24px;
+}
+
+.sub {
+  margin: 0;
+  color: var(--c-muted);
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+.options-main {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.option-card {
+  background: rgba(255, 255, 255, 0.82);
+  border-radius: 14px;
+  padding: 20px 22px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.04);
+}
+
+.option-card h2 {
+  margin: 0 0 10px;
+  font-size: 17px;
+}
+
+.muted {
+  color: var(--c-muted);
+}
+
+.small {
+  font-size: 12.5px;
+  line-height: 1.7;
+}
+
+.check-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 0;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.check-row input {
+  width: 17px;
+  height: 17px;
+  accent-color: var(--c-accent);
+}
+
+.field-label {
+  font-size: 12px;
+  color: var(--c-muted);
+  margin: 10px 0 4px;
+}
+
+.input,
+.textarea {
+  width: 100%;
+  border: 1px solid var(--c-border);
+  border-radius: 8px;
+  padding: 8px 10px;
+  background: var(--c-panel);
+  font-size: 13px;
+  outline: none;
+}
+
+.textarea {
+  resize: vertical;
+  font-family: ui-monospace, Consolas, monospace;
+  line-height: 1.5;
+}
+
+.input:focus,
+.textarea:focus {
+  border-color: var(--c-accent);
+}
+
+.two-cols {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.action-row {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 12px;
+}
+
+.status-line {
+  margin-top: 10px;
+  font-size: 13px;
+  color: var(--c-accent);
+}
+
+.install-steps {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  line-height: 1.75;
+  font-size: 13.5px;
+}
+
+code {
+  background: rgba(0, 0, 0, 0.06);
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-size: 12.5px;
+}
+
+@media (max-width: 640px) {
+  .options-page {
+    padding: 16px 12px 40px;
+  }
+  .option-card {
+    padding: 16px;
+  }
+  .two-cols {
+    grid-template-columns: 1fr;
+  }
+}
