@@ -1,7 +1,5 @@
 # Legado Reader · 网页小说阅读器扩展（v0.2.1）
 
-参考 `hu2846/legado` 的阅读体验实现的浏览器扩展：在任意小说章节网页点击**浏览器工具栏图标**或页面右下角「**阅**」悬浮按钮，即可进入沉浸式阅读模式。已移除书架、详情页与书源搜索，聚焦网页小说阅读。
-
 > 仓库：<https://github.com/hu2846/legado-reader> · 安装包：`release/` · 隐私政策：[docs/PRIVACY.md](docs/PRIVACY.md) · 上架资料：[docs/STORE_LISTING.md](docs/STORE_LISTING.md)
 
 ## 功能范围（当前版本）
