@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { clamp, cleanText, isHttpUrl } from '../src/shared/readerMath'
+import { clamp, clampFloatPosition, cleanText, isHttpUrl } from '../src/shared/readerMath'
 import {
   createDefaultReadConfig,
   CUSTOM_THEME_INDEX,
@@ -22,6 +22,12 @@ describe('readerMath 基础函数', () => {
     expect(isHttpUrl('http://example.com')).toBe(true)
     expect(isHttpUrl('javascript:void(0)')).toBe(false)
     expect(isHttpUrl('file:///C:/a.html')).toBe(false)
+  })
+
+  it('clampFloatPosition 将悬浮按钮限制在视口内', () => {
+    expect(clampFloatPosition(-100, 10, 1000, 800)).toEqual({ x: 4, y: 10 })
+    expect(clampFloatPosition(2000, 2000, 1000, 800)).toEqual({ x: 950, y: 750 })
+    expect(clampFloatPosition(300, 240, 1000, 800)).toEqual({ x: 300, y: 240 })
   })
 
   it('resolveTheme 支持自定义主题颜色', () => {

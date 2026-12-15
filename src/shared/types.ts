@@ -64,9 +64,16 @@ export interface Prefs {
   brightnessDay: number
   brightnessNight: number
   showFloatingButton: boolean
+  /** 网页悬浮按钮拖动后的位置（视口像素坐标）；null 表示默认右下角位置 */
+  floatPos: FloatPosition | null
   purify: PurifyPrefs
   autoReadSpeed: number
   chineseConverter: 0 | 1 | 2
+}
+
+export interface FloatPosition {
+  x: number
+  y: number
 }
 
 export interface ReaderSettings {

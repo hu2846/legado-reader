@@ -206,6 +206,7 @@ export function createDefaultPrefs(): Prefs {
     brightnessDay: 100,
     brightnessNight: 100,
     showFloatingButton: true,
+    floatPos: null,
     purify: createDefaultPurify(),
     autoReadSpeed: 10,
     chineseConverter: 0,

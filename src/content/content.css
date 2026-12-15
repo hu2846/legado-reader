@@ -24,11 +24,19 @@
   z-index: 2147483646;
   transition: transform 0.15s ease, box-shadow 0.15s ease;
   font-family: "Microsoft YaHei", "PingFang SC", sans-serif;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: grab;
 }
 
 .lr-float:hover {
   transform: scale(1.06);
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.34);
+}
+
+.lr-float:active {
+  cursor: grabbing;
 }
 
 .lr-overlay {

@@ -147,8 +147,41 @@ try {
   attachErrors(page)
   await page.goto(`${staticBase}/chapter1.html`, { waitUntil: 'networkidle' })
   await page.waitForSelector('.lr-float', { timeout: 8000 })
+  // 2b. 悬浮按钮可拖动，位置保存并在刷新后恢复
+  const floatBefore = await page.locator('.lr-float').boundingBox()
+  assert(!!floatBefore, '悬浮按钮不可见')
+  await page.mouse.move(floatBefore.x + floatBefore.width / 2, floatBefore.y + floatBefore.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(
+    floatBefore.x + floatBefore.width / 2 - 320,
+    floatBefore.y + floatBefore.height / 2 - 180,
+    { steps: 10 },
+  )
+  await page.mouse.up()
+  await page.waitForTimeout(250)
+  assert((await page.locator('.lr-overlay').count()) === 0, '拖动悬浮按钮不应进入阅读器')
+  const floatMoved = await page.locator('.lr-float').boundingBox()
+  assert(
+    Math.hypot(floatMoved.x - floatBefore.x, floatMoved.y - floatBefore.y) > 100,
+    '悬浮按钮拖动后位置未变化',
+  )
+  const storedFloat = await sw.evaluate(async () => {
+    const res = await chrome.storage.local.get('legado.settings.v2')
+    return res['legado.settings.v2']?.prefs?.floatPos
+  })
+  assert(
+    storedFloat && Math.abs(storedFloat.x - floatMoved.x) < 4 && Math.abs(storedFloat.y - floatMoved.y) < 4,
+    '悬浮按钮位置未保存到设置',
+  )
+  await page.reload({ waitUntil: 'networkidle' })
+  await page.waitForSelector('.lr-float', { timeout: 8000 })
+  const floatReloaded = await page.locator('.lr-float').boundingBox()
+  assert(
+    Math.abs(floatReloaded.x - floatMoved.x) < 4 && Math.abs(floatReloaded.y - floatMoved.y) < 4,
+    '刷新后悬浮按钮位置未恢复',
+  )
   await page.screenshot({ path: resolve(artifacts, 'web-float.png') })
-  log('网页悬浮入口「阅」图标已注入')
+  log('网页悬浮入口「阅」图标可拖动，拖动位置已保存并在刷新后恢复')
 
   // 3. 点击悬浮按钮进入阅读器：标题/净化/段落
   await page.locator('.lr-float').click()

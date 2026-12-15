@@ -1,10 +1,10 @@
-# Legado Reader · 网页小说阅读器扩展（v0.2.1）
+# Legado Reader · 网页小说阅读器扩展（v0.2.2）
 
 ## 功能范围（当前版本）
 
 | 能力 | 状态 | 说明 |
 |---|---|---|
-| 网页悬浮入口 | ✅ | 页面右下角「阅」圆钮（可在设置关闭）；仅在文本足够的 http/https 页面显示 |
+| 网页悬浮入口 | ✅ | 页面右下角「阅」圆钮（可在设置关闭）；按住可拖动到任意位置并保存，刷新后恢复；仅在文本足够的 http/https 页面显示 |
 | 工具栏图标入口 | ✅ | 点击一次进入阅读模式，再点一次退出；支持右键菜单 |
 | 正文识别与净化 | ✅ | 启发式定位正文容器；移除 script/style/导航/广告/推荐等噪声；内置噪声行过滤；支持自定义 CSS 选择器与 `正则=>替换` 规则 |
 | 上一章 / 下一章 | ✅ | 从当前页链接识别；优先通过后台 `FETCH_HTML` 无刷新加载并重新提取，失败时自动跳转原网页并在加载后自动进入阅读模式 |
@@ -31,12 +31,12 @@ npm run package      # 生成 release/ 下的 zip / xpi 安装包与校验和
 
 | 文件 | 用途 |
 |---|---|
-| `release/legado-reader-chrome-v0.2.1/` | 已解压好的 Chrome / Edge 目录，直接用它「加载已解压的扩展程序」 |
-| `release/legado-reader-firefox-v0.2.1/` | 已解压好的 Firefox 目录（`about:debugging` 选其中的 `manifest.json`） |
-| `release/legado-reader-chrome-v0.2.1.zip` | Chrome / Edge 安装包（解压后在扩展管理页「加载已解压的扩展程序」，或用于 Chrome Web Store 上传） |
-| `release/legado-reader-firefox-v0.2.1.xpi` | Firefox 安装包（`about:debugging` 临时载入，或签名后分发/上架 AMO） |
-| `release/legado-reader-chrome-v0.2.1.crx` | CRX3 签名安装包（由本机 Edge 打包，扩展 ID `igjacipbgefokhpabdigpdadaihfcheh`；适合企业策略分发，普通 Chrome/Edge 可能阻止非商店 CRX 直接安装） |
-| `release/legado-reader-all-platforms-v0.2.1.zip` | 汇总包（含上面两个安装包、安装说明与 SHA256 校验和；**不要**把这个汇总包的解压目录直接加载到 Edge，里面没有 manifest.json） |
+| `release/legado-reader-chrome-v0.2.2/` | 已解压好的 Chrome / Edge 目录，直接用它「加载已解压的扩展程序」 |
+| `release/legado-reader-firefox-v0.2.2/` | 已解压好的 Firefox 目录（`about:debugging` 选其中的 `manifest.json`） |
+| `release/legado-reader-chrome-v0.2.2.zip` | Chrome / Edge 安装包（解压后在扩展管理页「加载已解压的扩展程序」，或用于 Chrome Web Store 上传） |
+| `release/legado-reader-firefox-v0.2.2.xpi` | Firefox 安装包（`about:debugging` 临时载入，或签名后分发/上架 AMO） |
+| `release/legado-reader-chrome-v0.2.2.crx` | CRX3 签名安装包（由本机 Edge 打包，扩展 ID `igjacipbgefokhpabdigpdadaihfcheh`；适合企业策略分发，普通 Chrome/Edge 可能阻止非商店 CRX 直接安装） |
+| `release/legado-reader-all-platforms-v0.2.2.zip` | 汇总包（含上面两个安装包、安装说明与 SHA256 校验和；**不要**把这个汇总包的解压目录直接加载到 Edge，里面没有 manifest.json） |
 | `release/启动Edge并加载扩展.cmd` | 一键启动本机 Edge 并加载已解压扩展（使用独立调试配置目录） |
 | `release/README-安装说明.txt` | 三个平台的安装步骤速查 |
 | `release/SHA256SUMS.txt` | 安装包 SHA-256 校验和 |
@@ -132,4 +132,6 @@ npm run smoke         # 无头 Edge 加载 dist/chrome 跑完整端到端流程
 - 目录识别仅针对章节/目录页；若站点目录需要点击按钮动态加载，可能识别不到，需先用站点自身目录页再进入阅读模式。
 - 阅读进度仅在本地保存，不随 WebDAV 备份（WebDAV 仅备份设置）；需要可另行扩展。
 - Chrome Android / Edge Android 官方版不支持第三方扩展，这是浏览器限制；Firefox Android 可用。
+
+
 

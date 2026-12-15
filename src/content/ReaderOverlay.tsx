@@ -10,11 +10,12 @@ import {
 import { hasExtensionRuntime, sendRuntimeMessage } from '../shared/ext'
 import { extractCatalog, extractChapter } from '../shared/parser'
 import { getProgress, saveProgress } from '../shared/progress'
-import { clamp } from '../shared/readerMath'
+import { clamp, clampFloatPosition } from '../shared/readerMath'
 import { loadSettings, saveSettings, saveSettingsFromRemote, subscribeSettings } from '../shared/settings'
 import type {
   CatalogLink,
   ExtractedChapter,
+  FloatPosition,
   Prefs,
   ReadConfig,
   ReaderSettings,
@@ -66,6 +67,7 @@ export function ReaderOverlay() {
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [toast, setToast] = useState('')
   const [hasPageText, setHasPageText] = useState(false)
+  const [floatPos, setFloatPos] = useState<FloatPosition | null>(null)
   const [webdavBusy, setWebdavBusy] = useState(false)
   const [webdavStatus, setWebdavStatus] = useState('')
 
@@ -79,6 +81,15 @@ export function ReaderOverlay() {
   const lastScrollTopRef = useRef(0)
   const scrollPctRef = useRef(0)
   const menuOpenRef = useRef(false)
+  const floatDragRef = useRef<{
+    pointerId: number
+    startX: number
+    startY: number
+    origX: number
+    origY: number
+    moved: boolean
+  } | null>(null)
+  const suppressFloatClickRef = useRef(false)
   settingsRef.current = settings
   chapterRef.current = chapter
   openRef.current = open
@@ -246,6 +257,11 @@ export function ReaderOverlay() {
       settingsRef.current = s
       setSettings(s)
       setSettingsLoaded(true)
+      setFloatPos(
+        s.prefs.floatPos
+          ? clampFloatPosition(s.prefs.floatPos.x, s.prefs.floatPos.y, window.innerWidth, window.innerHeight)
+          : null,
+      )
       setHasPageText((document.body?.innerText || '').trim().length > 150)
       let autoOpen = false
       try {
@@ -260,12 +276,29 @@ export function ReaderOverlay() {
       if (cancelled) return
       settingsRef.current = s
       setSettings(s)
+      if (!floatDragRef.current) {
+        setFloatPos(
+          s.prefs.floatPos
+            ? clampFloatPosition(s.prefs.floatPos.x, s.prefs.floatPos.y, window.innerWidth, window.innerHeight)
+            : null,
+        )
+      }
     })
     return () => {
       cancelled = true
       unsub()
     }
   }, [openCurrentPage])
+
+  useEffect(() => {
+    const onResize = () => {
+      setFloatPos((prev) =>
+        prev ? clampFloatPosition(prev.x, prev.y, window.innerWidth, window.innerHeight) : prev,
+      )
+    }
+    window.addEventListener('resize', onResize)
+    return () => window.removeEventListener('resize', onResize)
+  }, [])
 
   useEffect(() => {
     const onToggle = () => toggleReader()
@@ -428,6 +461,62 @@ export function ReaderOverlay() {
     void saveSettings(next)
   }
 
+  const onFloatPointerDown = (e: PointerEvent) => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return
+    const el = e.currentTarget as HTMLButtonElement
+    const rect = el.getBoundingClientRect()
+    floatDragRef.current = {
+      pointerId: e.pointerId,
+      startX: e.clientX,
+      startY: e.clientY,
+      origX: rect.left,
+      origY: rect.top,
+      moved: false,
+    }
+    try {
+      el.setPointerCapture(e.pointerId)
+    } catch {
+      /* ignore */
+    }
+    e.preventDefault()
+    e.stopPropagation()
+  }
+
+  const onFloatPointerMove = (e: PointerEvent) => {
+    const drag = floatDragRef.current
+    if (!drag || drag.pointerId !== e.pointerId) return
+    const dx = e.clientX - drag.startX
+    const dy = e.clientY - drag.startY
+    if (!drag.moved && Math.hypot(dx, dy) < 4) return
+    drag.moved = true
+    setFloatPos(clampFloatPosition(drag.origX + dx, drag.origY + dy, window.innerWidth, window.innerHeight))
+    e.preventDefault()
+  }
+
+  const finishFloatDrag = (e: PointerEvent, cancelled: boolean) => {
+    const drag = floatDragRef.current
+    if (!drag || drag.pointerId !== e.pointerId) return
+    const el = e.currentTarget as HTMLButtonElement
+    try {
+      el.releasePointerCapture(e.pointerId)
+    } catch {
+      /* ignore */
+    }
+    floatDragRef.current = null
+    if (!drag.moved || cancelled) return
+    suppressFloatClickRef.current = true
+    const pos = clampFloatPosition(
+      drag.origX + (e.clientX - drag.startX),
+      drag.origY + (e.clientY - drag.startY),
+      window.innerWidth,
+      window.innerHeight,
+    )
+    setFloatPos(pos)
+    updatePrefs((p) => {
+      p.floatPos = pos
+    })
+  }
+
   const togglePurify = () => {
     const next = cloneSettings(settingsRef.current)
     next.prefs.purify.enabled = !next.prefs.purify.enabled
@@ -497,18 +586,30 @@ export function ReaderOverlay() {
 
   const showFloat =
     settingsLoaded && settings.prefs.showFloatingButton && hasPageText && !open
+  const floatStyle: JSX.CSSProperties | undefined = floatPos
+    ? { left: `${floatPos.x}px`, top: `${floatPos.y}px`, right: 'auto', bottom: 'auto' }
+    : undefined
 
   return (
     <>
       {showFloat && (
         <button
           class="lr-float"
+          style={floatStyle}
           title="进入 Legado 阅读模式"
           aria-label="进入 Legado 阅读模式"
           onMouseDown={(e) => e.stopPropagation()}
+          onPointerDown={onFloatPointerDown}
+          onPointerMove={onFloatPointerMove}
+          onPointerUp={(e) => finishFloatDrag(e, false)}
+          onPointerCancel={(e) => finishFloatDrag(e, true)}
           onClick={(e) => {
             e.preventDefault()
             e.stopPropagation()
+            if (suppressFloatClickRef.current) {
+              suppressFloatClickRef.current = false
+              return
+            }
             openCurrentPage()
           }}
         >

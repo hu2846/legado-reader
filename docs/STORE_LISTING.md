@@ -20,7 +20,7 @@
 
 Legado Reader 是一款网页小说阅读器扩展，在小说章节网页上提供沉浸式阅读模式。
 
-在小说章节网页上点击浏览器工具栏图标，或页面右下角的「阅」悬浮按钮，即可进入沉浸式阅读模式：
+在小说章节网页上点击浏览器工具栏图标，或页面右下角的「阅」悬浮按钮（可拖动并保存位置），即可进入沉浸式阅读模式：
 
 - 自动识别章节正文并净化站点噪声（导航、广告位、推荐区块、无关文字）
 - 上一章 / 下一章切换；优先后台无刷新加载，失败时自动跳转原页并自动进入阅读模式
@@ -79,7 +79,9 @@ Legado Reader 是一款网页小说阅读器扩展，在小说章节网页上提
 
 ## Firefox AMO 提交备注
 
-- 上传文件：`release/legado-reader-firefox-v0.2.1.xpi`。
+- 上传文件：`release/legado-reader-firefox-v0.2.2.xpi`。
 - 如审核要求源码包：提交本仓库的 `src/`、`scripts/`、`manifests/`、`package.json`、`package-lock.json`、`tsconfig.json`、`vite.config.ts`、`options.html`；构建步骤：`npm ci && npm run build`，输出目录 `dist/firefox`。
 - 不包含远程代码；`content.js` 为本地打包 IIFE，后台脚本仅使用标准 `fetch` 与 `DOMParser` 解析页面 HTML。
+
+
 
