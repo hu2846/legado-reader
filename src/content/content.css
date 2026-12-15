@@ -622,7 +622,8 @@
   filter: brightness(1.06);
 }
 
-.lr-webdav-status {
+.lr-webdav-status,
+.lr-rulepack-status {
   margin-top: 8px;
   font-size: 12px;
   color: var(--lr-accent);

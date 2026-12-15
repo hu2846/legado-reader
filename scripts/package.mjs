@@ -138,7 +138,7 @@ const installNotes = `Legado Reader v${version} 安装说明
    - 设置保存在 chrome.storage.local（legado.settings.v2）；阅读进度保存在 legado.progress.v1。
    - 在阅读器「设置 → WebDAV 设置备份 / 实时同步」或扩展设置页配置 WebDAV 后，可上传/恢复全部设置。
    - 开启自动同步后，每次保存设置都会实时上传云端；从云端读取后会立即应用。
-   - 在「自动识别与社区规则源」中可开启 Readability 自动正文识别，并填写 JSON 规则包 / AdGuard CSS 规则 / Legado 安全子集规则源 URL。
+   - 在「自动识别与社区规则源」中可开启 Readability 自动正文识别，并从内置规则源选择官方规则、AdGuard 中文规则、EasyList China、Legado 社区规则安全子集，或填写自定义规则源 URL。
 
 5) CRX 安装包（可选）
    - legado-reader-chrome-v${version}.crx 由本机 Edge 使用项目密钥签名生成，可用于企业内部策略分发或支持 CRX 的 Chromium 环境。

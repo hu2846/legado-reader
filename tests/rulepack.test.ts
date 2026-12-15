@@ -2,15 +2,31 @@ import { describe, expect, it } from 'vitest'
 import { parseHTML } from 'linkedom'
 import { createDefaultPurify } from '../src/shared/defaults'
 import {
+  BUILTIN_OFFICIAL_SOURCE_ID,
+  BUILTIN_RULE_SOURCES,
+  getBuiltinRulePack,
   getSiteContentSelectors,
   getSiteReplacements,
   getSiteSelectors,
   hostMatchesDomain,
+  normalizeRuleSourceUrl,
   parseRulePack,
 } from '../src/shared/rulepack'
 import { extractChapter } from '../src/shared/parser'
 
 describe('社区规则包解析与域名匹配', () => {
+  it('内置规则源列表包含官方与社区预设，默认回退到官方内置规则', () => {
+    expect(BUILTIN_RULE_SOURCES.length).toBeGreaterThanOrEqual(4)
+    expect(BUILTIN_RULE_SOURCES.some((s) => s.id === BUILTIN_OFFICIAL_SOURCE_ID)).toBe(true)
+    expect(BUILTIN_RULE_SOURCES.some((s) => s.id.includes('FiltersRegistry'))).toBe(true)
+    expect(normalizeRuleSourceUrl('')).toBe(BUILTIN_OFFICIAL_SOURCE_ID)
+    const builtin = getBuiltinRulePack('')
+    expect(builtin?.name).toBe('Legado Reader 官方规则')
+    expect(builtin?.selectors.length).toBeGreaterThan(10)
+    expect(getSiteSelectors(builtin, 'www.zhaoze.net')).toContain('.seriesbox')
+    expect(getSiteSelectors(builtin, 'www.houhuayuan.vip')).toContain('.seriesbox')
+  })
+
   it('解析标准 JSON 规则包，并按域名与子域名匹配，尊重例外选择器', () => {
     const pack = parseRulePack(
       JSON.stringify({

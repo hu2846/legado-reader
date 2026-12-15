@@ -6,9 +6,14 @@ import {
 import { sendRuntimeMessage } from '../../shared/ext'
 import { clearProgress } from '../../shared/progress'
 import {
+  BUILTIN_OFFICIAL_SOURCE_ID,
+  BUILTIN_RULE_SOURCES,
+  getBuiltinRulePack,
   getRulePackSummary,
+  getRuleSourcePreset,
   isRulePackStale,
   loadRulePackCache,
+  normalizeRuleSourceUrl,
   refreshRulePack,
 } from '../../shared/rulepack'
 import {
@@ -39,15 +44,19 @@ export function OptionsApp() {
       settingsRef.current = s
       setSettings(s)
       setLoaded(true)
+      const sourceUrl = normalizeRuleSourceUrl(s.prefs.purify.rulePackUrl)
+      const builtin = getBuiltinRulePack(sourceUrl)
+      if (builtin) setRulePackStatus(`内置：${getRulePackSummary(builtin)}`)
       const cache = await loadRulePackCache()
-      if (cache?.pack) {
-        if (s.prefs.purify.rulePackUrl && cache.sourceUrl === s.prefs.purify.rulePackUrl) {
-          setRulePackStatus(`已加载缓存：${getRulePackSummary(cache.pack)}`)
-        }
+      if (cache?.pack && cache.sourceUrl === sourceUrl && !builtin) {
+        setRulePackStatus(`已加载缓存：${getRulePackSummary(cache.pack)}`)
       }
-      const url = s.prefs.purify.rulePackUrl.trim()
-      if (url && s.prefs.purify.siteRules !== false && (!cache || cache.sourceUrl !== url || isRulePackStale(cache))) {
-        void refreshRules(url, true)
+      if (
+        sourceUrl !== BUILTIN_OFFICIAL_SOURCE_ID &&
+        s.prefs.purify.siteRules !== false &&
+        (!cache || cache.sourceUrl !== sourceUrl || isRulePackStale(cache))
+      ) {
+        void refreshRules(sourceUrl, true)
       }
     })
     const unsubSettings = subscribeSettings((s) => {
@@ -77,12 +86,7 @@ export function OptionsApp() {
   }
 
   const refreshRules = async (url = settingsRef.current.prefs.purify.rulePackUrl, silent = false) => {
-    const target = (url || '').trim()
-    if (!target) {
-      setRulePackStatus('未填写规则源地址')
-      if (!silent) showToast('请先填写规则源地址')
-      return
-    }
+    const target = normalizeRuleSourceUrl(url)
     setRulePackBusy(true)
     setRulePackStatus('正在更新规则源…')
     const res = await refreshRulePack(target)
@@ -106,6 +110,13 @@ export function OptionsApp() {
     const next = cloneSettings(settingsRef.current)
     next.webdav = { ...next.webdav, ...patch }
     persist(next)
+  }
+
+  const selectRuleSource = (url: string) => {
+    const next = cloneSettings(settingsRef.current)
+    next.prefs.purify.rulePackUrl = url
+    persist(next)
+    void refreshRules(url)
   }
 
   const runWebDav = async (action: 'test' | 'upload' | 'download') => {
@@ -228,7 +239,23 @@ export function OptionsApp() {
           <p class="muted small">
             社区规则源支持 JSON 规则包、AdGuard/EasyList CSS 规则与 Legado 安全子集；远程 @js 规则不会执行。
           </p>
-          <div class="field-label">社区规则源 URL</div>
+          <div class="field-label">内置社区规则源</div>
+          <select
+            class="input"
+            aria-label="内置社区规则源"
+            value={getRuleSourcePreset(settings.prefs.purify.rulePackUrl)?.id || '__custom__'}
+            onChange={(e) => {
+              const value = (e.target as HTMLSelectElement).value
+              if (value === '__custom__') return
+              selectRuleSource(value)
+            }}
+          >
+            {BUILTIN_RULE_SOURCES.map((source) => (
+              <option value={source.id}>{source.name}</option>
+            ))}
+            <option value="__custom__">自定义 URL…</option>
+          </select>
+          <div class="field-label">自定义 / 当前规则源 URL</div>
           <div class="rulepack-row">
             <input
               class="input"

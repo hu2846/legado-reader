@@ -4,6 +4,7 @@ import {
   CUSTOM_THEME_INDEX,
 } from '../shared/defaults'
 import { clamp } from '../shared/readerMath'
+import { BUILTIN_RULE_SOURCES, getRuleSourcePreset } from '../shared/rulepack'
 import type {
   Prefs,
   ReadConfig,
@@ -22,6 +23,7 @@ interface Props {
   webdavBusy: boolean
   webdavStatus: string
   onRulePackRefresh: () => void
+  onRulePackPresetChange: (url: string) => void
   rulePackBusy: boolean
   rulePackStatus: string
   onClose: () => void
@@ -86,6 +88,7 @@ export function SettingsDrawer({
   webdavBusy,
   webdavStatus,
   onRulePackRefresh,
+  onRulePackPresetChange,
   rulePackBusy,
   rulePackStatus,
   onClose,
@@ -337,9 +340,23 @@ export function SettingsDrawer({
                 })
               }
             />
-            <div class="lr-field-label">
-              社区规则源 URL（支持 JSON 规则包、AdGuard/EasyList CSS 规则、Legado 安全子集）
-            </div>
+            <div class="lr-field-label">内置社区规则源</div>
+            <select
+              class="lr-input"
+              aria-label="内置社区规则源"
+              value={getRuleSourcePreset(prefs.purify.rulePackUrl)?.id || '__custom__'}
+              onChange={(e) => {
+                const value = (e.target as HTMLSelectElement).value
+                if (value === '__custom__') return
+                onRulePackPresetChange(value)
+              }}
+            >
+              {BUILTIN_RULE_SOURCES.map((source) => (
+                <option value={source.id}>{source.name}</option>
+              ))}
+              <option value="__custom__">自定义 URL…</option>
+            </select>
+            <div class="lr-field-label">自定义 / 当前规则源 URL</div>
             <div class="lr-rulepack-row">
               <input
                 class="lr-input"
@@ -357,7 +374,7 @@ export function SettingsDrawer({
                 {rulePackBusy ? '更新中…' : '更新规则源'}
               </button>
             </div>
-            {rulePackStatus && <div class="lr-webdav-status">{rulePackStatus}</div>}
+            {rulePackStatus && <div class="lr-rulepack-status">{rulePackStatus}</div>}
           </section>
 
           <section class="lr-setting-group">

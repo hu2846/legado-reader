@@ -1,4 +1,4 @@
-# 实施进度与验收记录（v0.2.6 网页小说阅读器）
+# 实施进度与验收记录（v0.2.7 网页小说阅读器）
 
 ## 目标（Goal Mode）
 
@@ -17,14 +17,14 @@
 | 6 | 双浏览器构建 | ✅ | `dist/chrome`、`dist/firefox`；content.js 为 IIFE，Chrome SW / Firefox background.scripts |
 | 7 | 类型检查 / 单测 / 产物校验 | ✅ | `npm run typecheck` / `npm test` / `npm run build` / `npm run verify` |
 | 8 | 无头 Edge 真实扩展端到端冒烟 | ✅ | `scripts/extension-smoke.mjs`、`artifacts/web-*.png` |
-| 9 | 安装包打包 | ✅ | `scripts/package.mjs`、`release/legado-reader-chrome-v0.2.6.zip`、`release/legado-reader-firefox-v0.2.6.xpi`、`release/legado-reader-all-platforms-v0.2.6.zip` |
+| 9 | 安装包打包 | ✅ | `scripts/package.mjs`、`release/legado-reader-chrome-v0.2.7.zip`、`release/legado-reader-firefox-v0.2.7.xpi`、`release/legado-reader-all-platforms-v0.2.7.zip` |
 
 ## 验证结果（2026-12-15）
 
 | 命令 | 结果 |
 |---|---|
 | `npm run typecheck` | 通过（0 errors） |
-| `npm test` | 4 个测试文件 / 26 项测试通过（parser 11、rulepack 5、webdav 5、readerMath 5） |
+| `npm test` | 4 个测试文件 / 27 项测试通过（parser 11、rulepack 6、webdav 5、readerMath 5） |
 | `npm run build` | Chrome 与 Firefox 构建成功；`content.js` 约 55.5KB |
 | `npm run verify` | 通过：manifest、content.js、options.html、图标、资源引用完整 |
 | `npm run smoke` | 通过：扩展加载 → 设置页 → 悬浮入口 → 阅读器 → 净化 → 下一章 → 目录 → 设置 → 悬浮球开关 → WebDAV 自动同步/恢复 → 持久化 → 再进入 → 工具栏消息 → 移动端 → Readability 自动识别 → 社区规则源命中净化 |
@@ -50,6 +50,7 @@
 16. WebDAV 自动同步：配置 WebDAV 后修改主题，约 700ms 防抖自动 `PUT` 到 Mock 服务器；从云端恢复后阅读器立即应用设置。
 17. Readability 自动识别：无常见正文 class 的页面自动剔除导航/页脚并保留正文。
 18. 社区规则源：后台拉取 JSON 规则包，按域名移除推广节点并应用安全替换。
+19. 内置规则源：默认规则源为 `builtin://official`，设置页下拉列表包含官方、AdGuard、EasyList China、Legado 社区预设。
 
 ## 浏览器兼容说明
 
@@ -74,14 +75,14 @@
 ```text
 [COMPACTION-RECOVERY]
 Route: ct-attack-defense
-Active target: Legado Reader 工作区 (v0.2.6)
-Goal: 网页小说阅读器扩展（悬浮入口 + 工具栏入口、悬浮球开关、自动识别与社区规则净化、上下章、目录、设置持久化、WebDAV 实时同步、进度）
+Active target: Legado Reader 工作区 (v0.2.7)
+Goal: 网页小说阅读器扩展（悬浮入口 + 工具栏入口、悬浮球开关、自动识别与内置/社区规则净化、上下章、目录、设置持久化、WebDAV 实时同步、进度）
 Exact identifiers/evidence: package.json, dist/chrome, dist/firefox, artifacts/web-*.png, IMPLEMENTATION_STATUS.md
 Bound slots: content_scripts all http/https; storage keys legado.settings.v2 / legado.progress.v1
 Technical scope: content script Shadow DOM overlay + background SW fetch/WebDAV proxy + options page
 Deliverable checkpoints: parser, content UI, background, webdav, options, build, verify, smoke all done
 Current stage & primary technique: Stage 8 complete; awaiting user feedback / real site selector tuning
-Observed ledger: typecheck pass; 26 unit tests pass; build pass; dist verify pass; Edge extension smoke pass
+Observed ledger: typecheck pass; 27 unit tests pass; build pass; dist verify pass; Edge extension smoke pass
 Next action: user testing on preferred novel site; add site-specific purify rules if needed
 Continuation cues: continue / 继续 / 照做
 ```

@@ -1,4 +1,4 @@
-40684273eb2b40f1396048e92893985f20519b0b644abfe879c77a7ca047b46c  legado-reader-chrome-v0.2.6.zip
-09946dbe943706d227dc1ca0cba8030d00da4986eb52779fda5d2db1bdca887f  legado-reader-firefox-v0.2.6.xpi
-90d7522c6861118a8159bc8d667fbc7c9e18c8b8eb746a5a12a491161c902a71  legado-reader-chrome-v0.2.6.crx
-60b9ac135e10ca313fb9d81bd9ee752d70b5e5cea7ddc24cb88511831815a032  legado-reader-all-platforms-v0.2.6.zip
+25fd6bafdf0074a9ccc33a1ae7d493e79a0a6b5dcbc274a2bb455c211f49b080  legado-reader-chrome-v0.2.7.zip
+f6a8540062aa1eb884d7a2c946cd6d9c277353484952590af40bddf1a135df96  legado-reader-firefox-v0.2.7.xpi
+b303a6c4c5ffceb7fb1aa93608b2d1e9102316d14fe4764837ab31689520d0a7  legado-reader-chrome-v0.2.7.crx
+ac03c6a46a23421fba3b7a529e684439137c5c73c16b8d4186cdd1424fa9cc54  legado-reader-all-platforms-v0.2.7.zip

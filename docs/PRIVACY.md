@@ -15,7 +15,7 @@
 | 当前网页的正文、标题、上下章链接、目录链接 | 仅在浏览器本地通过 `DOMParser` 解析、净化并显示 | 不存储网页正文 |
 | 阅读设置（主题、字体、字号、间距、宽度、亮度、净化规则、WebDAV 配置） | 本地保存并应用 | `chrome.storage.local` 的 `legado.settings.v2` |
 | 阅读进度（章节 URL 与滚动位置） | 本地保存、恢复阅读位置 | `chrome.storage.local` 的 `legado.progress.v1` |
-| 社区规则包缓存（规则源 URL、拉取时间、解析后的选择器/替换规则） | 仅在用户填写规则源并手动更新或自动刷新时拉取、解析并本地缓存；不执行其中脚本 | `chrome.storage.local` 的 `legado.rulepack.v1` |
+| 社区规则包缓存（规则源 URL、拉取时间、解析后的选择器/替换规则） | 内置官方规则包直接随扩展打包使用；在线规则源仅在用户选择/更新或缓存过期自动刷新时拉取、解析并本地缓存；不执行其中脚本 | `chrome.storage.local` 的 `legado.rulepack.v1` |
 | WebDAV 账号与密码 | 仅在用户配置 WebDAV 后，于主动测试 / 上传 / 恢复或开启自动同步时，用于向用户自己配置的 WebDAV 服务器发起请求 | 本地 `chrome.storage.local`；不会发送给开发者或其他第三方 |
 
 ## 3. 网络请求说明

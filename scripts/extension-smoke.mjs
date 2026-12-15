@@ -138,6 +138,11 @@ try {
   assert(optText.includes('WebDAV 设置备份 / 实时同步'), '设置页缺少 WebDAV 区块')
   assert(optText.includes('悬浮阅读按钮'), '设置页缺少悬浮入口开关')
   assert(optText.includes('正文净化'), '设置页缺少净化区块')
+  assert(optText.includes('内置社区规则源'), '设置页缺少内置社区规则源')
+  assert(
+    (await optPage.locator('[aria-label="内置社区规则源"]').inputValue()) === 'builtin://official',
+    '默认规则源不是官方内置规则',
+  )
   await optPage.screenshot({ path: resolve(artifacts, 'web-options.png') })
   await optPage.close()
   log('设置页：净化 / WebDAV / 悬浮入口 / 安装说明渲染正常')
@@ -523,7 +528,7 @@ try {
     () =>
       document
         .querySelector('#legado-reader-root')
-        ?.shadowRoot?.querySelector('.lr-settings-drawer')
+        ?.shadowRoot?.querySelector('.lr-rulepack-status')
         ?.textContent?.includes('已更新：'),
     undefined,
     { timeout: 8000 },

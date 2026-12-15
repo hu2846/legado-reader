@@ -1,5 +1,50 @@
 import { extApi, hasExtensionRuntime, sendRuntimeMessage } from './ext'
 import { isHttpUrl } from './readerMath'
+import officialRulesJson from '../../rules/official-rules.json'
+
+export interface RuleSourcePreset {
+  id: string
+  name: string
+  description: string
+  builtin?: boolean
+}
+
+export const BUILTIN_OFFICIAL_SOURCE_ID = 'builtin://official'
+
+/** 内置可选规则源：后续版本可继续向此表增加或更新规则源。 */
+export const BUILTIN_RULE_SOURCES: RuleSourcePreset[] = [
+  {
+    id: BUILTIN_OFFICIAL_SOURCE_ID,
+    name: 'Legado Reader 官方规则（内置）',
+    description: '内置精选站点净化规则，随扩展版本更新',
+    builtin: true,
+  },
+  {
+    id: 'https://raw.githubusercontent.com/AdguardTeam/FiltersRegistry/master/filters/filter_224_Chinese/filter.txt',
+    name: 'AdGuard 中文过滤规则（CSS 子集）',
+    description: 'AdGuard 官方中文规则，仅提取 CSS 隐藏选择器与例外',
+  },
+  {
+    id: 'https://raw.githubusercontent.com/AdguardTeam/FiltersRegistry/master/filters/ThirdParty/filter_104_EasyListChina/filter.txt',
+    name: 'EasyList China（CSS 子集）',
+    description: 'EasyList 中文规则，仅提取 CSS 隐藏选择器与例外',
+  },
+  {
+    id: 'https://raw.githubusercontent.com/Luoyacheng/yuedu/main/%E8%A7%84%E5%88%99/%E5%87%80%E5%8C%96%E8%A7%84%E5%88%99/jh.json',
+    name: 'Legado 社区净化规则（安全子集）',
+    description: '社区 Legado 替换规则中的非 JS 安全子集',
+  },
+]
+
+export function normalizeRuleSourceUrl(url?: string): string {
+  const value = (url || '').trim()
+  return value || BUILTIN_OFFICIAL_SOURCE_ID
+}
+
+export function getRuleSourcePreset(url?: string): RuleSourcePreset | undefined {
+  const id = normalizeRuleSourceUrl(url)
+  return BUILTIN_RULE_SOURCES.find((source) => source.id === id)
+}
 
 export interface RuleSelector {
   selector: string
@@ -321,6 +366,16 @@ export function parseRulePack(input: string | unknown, fallbackName = '社区规
   return pack
 }
 
+export const BUILTIN_OFFICIAL_RULE_PACK: RulePack = parseRulePack(
+  officialRulesJson,
+  'Legado Reader 官方规则',
+)
+
+export function getBuiltinRulePack(url?: string): RulePack | null {
+  if (normalizeRuleSourceUrl(url) !== BUILTIN_OFFICIAL_SOURCE_ID) return null
+  return BUILTIN_OFFICIAL_RULE_PACK
+}
+
 function parseRulePackObject(input: unknown, fallbackName: string): RulePack {
   if (Array.isArray(input)) {
     if (input.some((x) => x && typeof x === 'object' && ('bookSourceUrl' in (x as object) || 'ruleContent' in (x as object)))) {
@@ -368,7 +423,7 @@ export function getRulePackSummary(pack: RulePack | null | undefined): string {
       if (item.domain) domains.add(item.domain)
     }
   }
-  return `${pack.name} · ${pack.selectors.length} 选择器 · ${domains.size} 站点 · ${pack.replacements.length} 替换`
+  return `${pack.name} v${pack.version} · ${pack.selectors.length} 选择器 · ${domains.size} 站点 · ${pack.replacements.length} 替换`
 }
 
 const hasExtensionStorage = (): boolean => !!extApi?.storage?.local
@@ -428,8 +483,13 @@ async function fetchRulePackText(url: string): Promise<string> {
 }
 
 export async function refreshRulePack(url: string): Promise<RulePackRefreshResult> {
-  const target = (url || '').trim()
-  if (!target) return { ok: false, error: '请先填写规则源地址' }
+  const target = normalizeRuleSourceUrl(url)
+  if (target === BUILTIN_OFFICIAL_SOURCE_ID) {
+    const pack = parseRulePack(officialRulesJson, 'Legado Reader 官方规则')
+    const cache: RulePackCache = { sourceUrl: target, fetchedAt: Date.now(), pack }
+    await saveRulePackCache(cache)
+    return { ok: true, pack, cache }
+  }
   try {
     const text = await fetchRulePackText(target)
     const pack = parseRulePack(text, '社区规则包')

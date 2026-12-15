@@ -1,4 +1,4 @@
-# Legado Reader · 网页小说阅读器扩展（v0.2.6）
+# Legado Reader · 网页小说阅读器扩展（v0.2.7）
 
 ## 功能范围（当前版本）
 
@@ -6,7 +6,7 @@
 |---|---|---|
 | 网页悬浮入口 | ✅ | 页面右下角「阅」圆钮（可在设置或阅读器顶栏「悬浮」开关即时显示/隐藏并持久化）；按住可拖动到任意位置并保存，刷新后恢复；仅在文本足够的 http/https 页面显示 |
 | 工具栏图标入口 | ✅ | 点击一次进入阅读模式，再点一次退出；支持右键菜单 |
-| 正文识别与净化 | ✅ | 启发式定位正文容器 + `@mozilla/readability` 自动正文识别；支持可选社区规则源（JSON 规则包 / AdGuard、EasyList CSS 规则 / Legado 安全子集）按域名匹配，命中后移除广告/推广节点并应用安全替换；针对 `zhaoze.net` 等站点优化并过滤脚本源码；内置噪声行过滤；支持自定义 CSS 选择器与 `正则=>替换` 规则 |
+| 正文识别与净化 | ✅ | 启发式定位正文容器 + `@mozilla/readability` 自动正文识别；内置多套可选规则源（官方内置规则、AdGuard 中文过滤规则、EasyList China、Legado 社区净化规则安全子集）并支持自定义 JSON/CSS 规则源，按域名匹配命中净化；针对 `zhaoze.net` 等站点优化并过滤脚本源码；内置噪声行过滤；支持自定义 CSS 选择器与 `正则=>替换` 规则 |
 | 上一章 / 下一章 | ✅ | 优先读取系列导航 `.series-container .series-nav-left/right`，不再误把 WordPress「上一篇/下一篇」文章导航当成章节；通用页面按链接文字识别；优先后台 `FETCH_HTML` 无刷新加载，失败时跳转原网页并自动进入阅读模式 |
 | 目录 | ✅ | 优先使用当前页章节链接；不足时拉取页面「目录」链接并解析章节列表；抽屉点击跳转 |
 | 阅读设置 | ✅ | 7 套预置主题 + 自定义主题（背景/文字/强调色/工具栏/边框/夜间模式）、雅黑/宋体/楷书/自定义字体、字号、字距、行距、段距、页面宽度、两端对齐、亮度、自动正文识别开关、站点规则开关、社区规则源、悬浮按钮开关 |
@@ -31,12 +31,12 @@ npm run package      # 生成 release/ 下的 zip / xpi 安装包与校验和
 
 | 文件 | 用途 |
 |---|---|
-| `release/legado-reader-chrome-v0.2.6/` | 已解压好的 Chrome / Edge 目录，直接用它「加载已解压的扩展程序」 |
-| `release/legado-reader-firefox-v0.2.6/` | 已解压好的 Firefox 目录（`about:debugging` 选其中的 `manifest.json`） |
-| `release/legado-reader-chrome-v0.2.6.zip` | Chrome / Edge 安装包（解压后在扩展管理页「加载已解压的扩展程序」，或用于 Chrome Web Store 上传） |
-| `release/legado-reader-firefox-v0.2.6.xpi` | Firefox 安装包（`about:debugging` 临时载入，或签名后分发/上架 AMO） |
-| `release/legado-reader-chrome-v0.2.6.crx` | CRX3 签名安装包（适合企业策略分发，普通 Chrome/Edge 可能阻止非商店 CRX 直接安装） |
-| `release/legado-reader-all-platforms-v0.2.6.zip` | 汇总包（含上面两个安装包、安装说明与 SHA256 校验和；**不要**把这个汇总包的解压目录直接加载到 Edge，里面没有 manifest.json） |
+| `release/legado-reader-chrome-v0.2.7/` | 已解压好的 Chrome / Edge 目录，直接用它「加载已解压的扩展程序」 |
+| `release/legado-reader-firefox-v0.2.7/` | 已解压好的 Firefox 目录（`about:debugging` 选其中的 `manifest.json`） |
+| `release/legado-reader-chrome-v0.2.7.zip` | Chrome / Edge 安装包（解压后在扩展管理页「加载已解压的扩展程序」，或用于 Chrome Web Store 上传） |
+| `release/legado-reader-firefox-v0.2.7.xpi` | Firefox 安装包（`about:debugging` 临时载入，或签名后分发/上架 AMO） |
+| `release/legado-reader-chrome-v0.2.7.crx` | CRX3 签名安装包（适合企业策略分发，普通 Chrome/Edge 可能阻止非商店 CRX 直接安装） |
+| `release/legado-reader-all-platforms-v0.2.7.zip` | 汇总包（含上面两个安装包、安装说明与 SHA256 校验和；**不要**把这个汇总包的解压目录直接加载到 Edge，里面没有 manifest.json） |
 | `release/启动Edge并加载扩展.cmd` | 一键启动本机 Edge 并加载已解压扩展（使用独立调试配置目录） |
 | `release/README-安装说明.txt` | 三个平台的安装步骤速查 |
 | `release/SHA256SUMS.txt` | 安装包 SHA-256 校验和 |
@@ -81,12 +81,20 @@ npm run package      # 生成 release/ 下的 zip / xpi 安装包与校验和
 
 ## 自动识别与社区规则源
 
+- **内置可选规则源**：默认使用随扩展打包的「Legado Reader 官方规则」（无需联网立即可用）；下拉列表另带 AdGuard 中文过滤规则、EasyList China 与 Legado 社区净化规则，后续版本可持续把新发现的内置规则加入 `rules/official-rules.json`。
 - **自动正文识别**：开启 `prefs.purify.autoDetect` 后，在现有启发式容器评分之外调用 `@mozilla/readability`；没有高置信度正文容器时自动采用其识别结果，并继续执行内置净化。
 - **站点规则匹配**：设置 `prefs.purify.rulePackUrl` 后，点击「更新规则源」由后台 service worker 拉取（限 2MB），按当前域名/子域名匹配规则，缓存到 `chrome.storage.local: legado.rulepack.v1`；`rulePackUrl` 本身随设置经 WebDAV 同步。
 - **支持的规则格式**：插件自有 JSON 规则包、AdGuard/EasyList CSS cosmetic 规则（`##selector`、`domain##selector`、`#@#` 例外）与 Legado 安全子集（简单 CSS 内容选择器、普通 `replaceRegex`、非 `@js:` 替换规则）。
 - **安全边界**：不执行远程 JavaScript，`@js:` / `<js>` 规则直接跳过；网络拦截规则与过程式 CSS 规则不处理；所有社区规则只作用于正文克隆副本，不改原网页 DOM。
 - **优先级**：内置结构规则 → 用户自定义选择器/替换规则 → 社区站点规则 → Readability 兜底。
 - **失败回退**：规则源拉取或解析失败时保留已有本地缓存与内置净化，不会阻断阅读模式。
+
+| 内置规则源 | 类型 | 说明 |
+|---|---|---|
+| Legado Reader 官方规则（内置） | 内置 JSON | 随扩展打包，默认启用；后续版本持续补充站点规则 |
+| AdGuard 中文过滤规则（CSS 子集） | 在线订阅 | 仅取 CSS 隐藏选择器与例外规则，忽略网络规则 |
+| EasyList China（CSS 子集） | 在线订阅 | 仅取 CSS 隐藏选择器与例外规则，忽略网络规则 |
+| Legado 社区净化规则（安全子集） | 在线订阅 | 仅取非 `@js:` 的安全替换规则 |
 
 ## 项目结构
 
@@ -111,6 +119,7 @@ npm run package      # 生成 release/ 下的 zip / xpi 安装包与校验和
 │  │  └─ ext.ts                       跨 Chrome/Firefox runtime 消息兼容
 │  └─ pages/options/                  扩展设置页
 ├─ tests/                             Vitest 单元测试 + 本地小说测试页 fixtures
+├─ rules/official-rules.json          内置官方规则包（随版本更新）
 ├─ scripts/                           build / verify-dist / extension-smoke / gen-icons
 ├─ artifacts/                         冒烟截图（运行后生成）
 └─ .ref/legado/                       legado 源码参考与研究笔记
@@ -120,7 +129,7 @@ npm run package      # 生成 release/ 下的 zip / xpi 安装包与校验和
 
 ```bash
 npm run typecheck     # TypeScript 检查
-npm test              # Vitest：4 个测试文件 / 26 项测试
+npm test              # Vitest：4 个测试文件 / 27 项测试
 npm run build         # Chrome + Firefox 构建（含 content.js IIFE）
 npm run verify        # 校验 manifest、content.js、options.html 资源
 npm run smoke         # 无头 Edge 加载 dist/chrome 跑完整端到端流程
@@ -135,6 +144,13 @@ npm run smoke         # 无头 Edge 加载 dist/chrome 跑完整端到端流程
 > 若在受限沙箱内无法启动浏览器，请在具有桌面权限的终端运行 `npm run smoke`；本机未安装 Edge 时可通过 `BROWSER_PATH` 指定 Chromium 内核浏览器路径。
 
 ## 更新日志
+
+### v0.2.7 (2026-12-16)
+
+- 新增内置规则源列表：默认内置「Legado Reader 官方规则」，无需联网即可生效；同时提供 AdGuard 中文过滤规则、EasyList China、Legado 社区净化规则安全子集三个可选社区规则源。
+- 阅读器设置面板与扩展设置页新增「内置社区规则源」下拉选择，选中预设后自动拉取并更新规则；自定义 URL 入口继续保留。
+- 新增 `rules/official-rules.json` 作为可随版本持续更新的官方内置规则包，后续新站点/新噪声规则直接加入并随扩展发布。
+- 新增内置规则源单元测试与设置页默认值冒烟校验，单测总数提升至 27 项。
 
 ### v0.2.6 (2026-12-16)
 

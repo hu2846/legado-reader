@@ -12,9 +12,12 @@ import { extractCatalog, extractChapter } from '../shared/parser'
 import { getProgress, saveProgress } from '../shared/progress'
 import { clamp, clampFloatPosition } from '../shared/readerMath'
 import {
+  BUILTIN_OFFICIAL_SOURCE_ID,
+  getBuiltinRulePack,
   getRulePackSummary,
   isRulePackStale,
   loadRulePackCache,
+  normalizeRuleSourceUrl,
   refreshRulePack,
 } from '../shared/rulepack'
 import type { RulePack } from '../shared/rulepack'
@@ -272,12 +275,7 @@ export function ReaderOverlay() {
 
   const refreshRuleSource = useCallback(
     async (url = settingsRef.current.prefs.purify.rulePackUrl, silent = false) => {
-      const target = (url || '').trim()
-      if (!target) {
-        setRulePackStatus('未填写规则源地址')
-        if (!silent) showToast('请先填写规则源地址')
-        return
-      }
+      const target = normalizeRuleSourceUrl(url)
       setRulePackBusy(true)
       setRulePackStatus('正在更新规则源…')
       const res = await refreshRulePack(target)
@@ -295,6 +293,15 @@ export function ReaderOverlay() {
     },
     [refreshChapterWithPurify, showToast],
   )
+
+  const selectRuleSource = (url: string) => {
+    const next = cloneSettings(settingsRef.current)
+    next.prefs.purify.rulePackUrl = url
+    settingsRef.current = next
+    setSettings(next)
+    void saveSettings(next)
+    void refreshRuleSource(url)
+  }
 
   useEffect(() => {
     let cancelled = false
@@ -316,20 +323,28 @@ export function ReaderOverlay() {
       } catch {
         /* ignore */
       }
-      if (autoOpen) openCurrentPage()
+      const sourceUrl = normalizeRuleSourceUrl(s.prefs.purify.rulePackUrl)
+      const builtin = getBuiltinRulePack(sourceUrl)
+      if (builtin) {
+        rulePackRef.current = builtin
+        setRulePack(builtin)
+        setRulePackStatus(`内置：${getRulePackSummary(builtin)}`)
+      }
       const cache = await loadRulePackCache()
       if (cancelled) return
-      if (cache?.pack) {
+      if (cache?.pack && cache.sourceUrl === sourceUrl && !builtin) {
         rulePackRef.current = cache.pack
         setRulePack(cache.pack)
-        if (s.prefs.purify.rulePackUrl && cache.sourceUrl === s.prefs.purify.rulePackUrl) {
-          setRulePackStatus(`已加载缓存：${getRulePackSummary(cache.pack)}`)
-        }
+        setRulePackStatus(`已加载缓存：${getRulePackSummary(cache.pack)}`)
       }
-      const url = s.prefs.purify.rulePackUrl.trim()
-      if (url && s.prefs.purify.siteRules !== false && (!cache || cache.sourceUrl !== url || isRulePackStale(cache))) {
-        void refreshRuleSource(url, true)
+      if (
+        sourceUrl !== BUILTIN_OFFICIAL_SOURCE_ID &&
+        s.prefs.purify.siteRules !== false &&
+        (!cache || cache.sourceUrl !== sourceUrl || isRulePackStale(cache))
+      ) {
+        void refreshRuleSource(sourceUrl, true)
       }
+      if (autoOpen) openCurrentPage()
     })
     const unsub = subscribeSettings((s) => {
       if (cancelled) return
@@ -814,6 +829,7 @@ export function ReaderOverlay() {
               webdavBusy={webdavBusy}
               webdavStatus={webdavStatus}
               onRulePackRefresh={() => void refreshRuleSource()}
+              onRulePackPresetChange={selectRuleSource}
               rulePackBusy={rulePackBusy}
               rulePackStatus={rulePackStatus}
               onClose={() => setSettingsOpen(false)}

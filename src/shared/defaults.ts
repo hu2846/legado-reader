@@ -6,6 +6,7 @@ import type {
   ReaderSettings,
   WebDavConfig,
 } from './types'
+import { BUILTIN_OFFICIAL_SOURCE_ID } from './rulepack'
 
 export const CUSTOM_THEME_INDEX = 7
 
@@ -206,7 +207,7 @@ export function createDefaultPurify(): PurifyPrefs {
     enabled: true,
     autoDetect: true,
     siteRules: true,
-    rulePackUrl: '',
+    rulePackUrl: BUILTIN_OFFICIAL_SOURCE_ID,
     removeSelectors: DEFAULT_REMOVE_SELECTORS,
     replaceRules: '',
   }
