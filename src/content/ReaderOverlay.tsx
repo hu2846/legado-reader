@@ -12,6 +12,13 @@ import { extractCatalog, extractChapter } from '../shared/parser'
 import { getProgress, saveProgress } from '../shared/progress'
 import { clamp, clampFloatPosition } from '../shared/readerMath'
 import {
+  getRulePackSummary,
+  isRulePackStale,
+  loadRulePackCache,
+  refreshRulePack,
+} from '../shared/rulepack'
+import type { RulePack } from '../shared/rulepack'
+import {
   cancelWebDavAutoSync,
   loadSettings,
   saveSettings,
@@ -77,6 +84,9 @@ export function ReaderOverlay() {
   const [floatPos, setFloatPos] = useState<FloatPosition | null>(null)
   const [webdavBusy, setWebdavBusy] = useState(false)
   const [webdavStatus, setWebdavStatus] = useState('')
+  const [rulePack, setRulePack] = useState<RulePack | null>(null)
+  const [rulePackBusy, setRulePackBusy] = useState(false)
+  const [rulePackStatus, setRulePackStatus] = useState('')
 
   const scrollRef = useRef<HTMLElement>(null)
   const settingsRef = useRef(settings)
@@ -89,6 +99,7 @@ export function ReaderOverlay() {
   const scrollPctRef = useRef(0)
   const menuOpenRef = useRef(false)
   const webdavBusyRef = useRef(false)
+  const rulePackRef = useRef<RulePack | null>(null)
   const floatDragRef = useRef<{
     pointerId: number
     startX: number
@@ -99,6 +110,7 @@ export function ReaderOverlay() {
   } | null>(null)
   const suppressFloatClickRef = useRef(false)
   settingsRef.current = settings
+  rulePackRef.current = rulePack
   chapterRef.current = chapter
   openRef.current = open
   menuOpenRef.current = menuOpen
@@ -177,7 +189,7 @@ export function ReaderOverlay() {
   }, [])
 
   const openCurrentPage = useCallback(() => {
-    const ex = extractChapter(document, location.href, settingsRef.current.prefs.purify)
+    const ex = extractChapter(document, location.href, settingsRef.current.prefs.purify, rulePackRef.current)
     commitChapter(ex)
     lastScrollTopRef.current = 0
     setOpen(true)
@@ -200,7 +212,7 @@ export function ReaderOverlay() {
       const ch = chapterRef.current
       if (!ch) return
       if (ch.url === location.href) {
-        const ex = extractChapter(document, location.href, purify)
+        const ex = extractChapter(document, location.href, purify, rulePackRef.current)
         commitChapter(ex)
         showToast('已重新净化当前页')
         return
@@ -208,7 +220,7 @@ export function ReaderOverlay() {
       const res = await fetchHtml(ch.url)
       if (res.ok && res.html) {
         const doc = new DOMParser().parseFromString(res.html, 'text/html')
-        const ex = extractChapter(doc, res.finalUrl || ch.url, purify)
+        const ex = extractChapter(doc, res.finalUrl || ch.url, purify, rulePackRef.current)
         if (ex.paragraphs.length > 0) {
           commitChapter(ex)
           showToast('已重新净化当前章')
@@ -231,7 +243,7 @@ export function ReaderOverlay() {
       const res = await fetchHtml(url)
       if (res.ok && res.html) {
         const doc = new DOMParser().parseFromString(res.html, 'text/html')
-        const ex = extractChapter(doc, res.finalUrl || url, settingsRef.current.prefs.purify)
+        const ex = extractChapter(doc, res.finalUrl || url, settingsRef.current.prefs.purify, rulePackRef.current)
         if (ex.paragraphs.length > 0) {
           commitChapter(ex)
           lastScrollTopRef.current = 0
@@ -258,9 +270,35 @@ export function ReaderOverlay() {
     else openCurrentPage()
   }, [closeReader, openCurrentPage])
 
+  const refreshRuleSource = useCallback(
+    async (url = settingsRef.current.prefs.purify.rulePackUrl, silent = false) => {
+      const target = (url || '').trim()
+      if (!target) {
+        setRulePackStatus('未填写规则源地址')
+        if (!silent) showToast('请先填写规则源地址')
+        return
+      }
+      setRulePackBusy(true)
+      setRulePackStatus('正在更新规则源…')
+      const res = await refreshRulePack(target)
+      setRulePackBusy(false)
+      if (res.ok && res.pack) {
+        rulePackRef.current = res.pack
+        setRulePack(res.pack)
+        setRulePackStatus(`已更新：${getRulePackSummary(res.pack)}`)
+        if (!silent) showToast('规则源已更新')
+        if (openRef.current) void refreshChapterWithPurify(settingsRef.current.prefs.purify)
+      } else {
+        setRulePackStatus(`失败：${res.error || '未知错误'}`)
+        if (!silent) showToast('规则源更新失败')
+      }
+    },
+    [refreshChapterWithPurify, showToast],
+  )
+
   useEffect(() => {
     let cancelled = false
-    void loadSettings().then((s) => {
+    void loadSettings().then(async (s) => {
       if (cancelled) return
       settingsRef.current = s
       setSettings(s)
@@ -279,6 +317,19 @@ export function ReaderOverlay() {
         /* ignore */
       }
       if (autoOpen) openCurrentPage()
+      const cache = await loadRulePackCache()
+      if (cancelled) return
+      if (cache?.pack) {
+        rulePackRef.current = cache.pack
+        setRulePack(cache.pack)
+        if (s.prefs.purify.rulePackUrl && cache.sourceUrl === s.prefs.purify.rulePackUrl) {
+          setRulePackStatus(`已加载缓存：${getRulePackSummary(cache.pack)}`)
+        }
+      }
+      const url = s.prefs.purify.rulePackUrl.trim()
+      if (url && s.prefs.purify.siteRules !== false && (!cache || cache.sourceUrl !== url || isRulePackStale(cache))) {
+        void refreshRuleSource(url, true)
+      }
     })
     const unsub = subscribeSettings((s) => {
       if (cancelled) return
@@ -296,7 +347,7 @@ export function ReaderOverlay() {
       cancelled = true
       unsub()
     }
-  }, [openCurrentPage])
+  }, [openCurrentPage, refreshRuleSource])
 
   useEffect(() => {
     const onResize = () => {
@@ -762,6 +813,9 @@ export function ReaderOverlay() {
               onWebDavAction={(action) => void runWebDav(action)}
               webdavBusy={webdavBusy}
               webdavStatus={webdavStatus}
+              onRulePackRefresh={() => void refreshRuleSource()}
+              rulePackBusy={rulePackBusy}
+              rulePackStatus={rulePackStatus}
               onClose={() => setSettingsOpen(false)}
             />
           )}

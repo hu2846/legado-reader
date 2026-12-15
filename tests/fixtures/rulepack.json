@@ -1,0 +1,14 @@
+{
+  "name": "测试社区规则",
+  "version": "1.0",
+  "selectors": [
+    { "domain": "127.0.0.1", "selector": ".rulepack-noise" }
+  ],
+  "exceptions": [],
+  "contentSelectors": [
+    { "domain": "127.0.0.1", "selector": ".entry-content" }
+  ],
+  "replacements": [
+    { "domain": "127.0.0.1", "pattern": "广告词", "replacement": "", "flags": "g" }
+  ]
+}

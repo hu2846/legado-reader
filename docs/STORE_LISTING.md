@@ -5,7 +5,7 @@
 | 项目 | 内容 |
 |---|---|
 | 名称 | Legado Reader · 网页小说阅读器 |
-| 版本 | 0.2.5 |
+| 版本 | 0.2.6 |
 | 分类 | Productivity（效率）/ Reading（阅读） |
 | 语言 | 简体中文（可补充 English） |
 | 主页 | https://github.com/hu2846/legado-reader |
@@ -23,6 +23,7 @@ Legado Reader 是一款网页小说阅读器扩展，在小说章节网页上提
 在小说章节网页上点击浏览器工具栏图标，或页面右下角的「阅」悬浮按钮（可拖动并保存位置），即可进入沉浸式阅读模式：
 
 - 自动识别章节正文并净化站点噪声（导航、广告位、推荐区块、无关文字）
+- 支持 Readability 自动正文识别与可选社区规则源（JSON / AdGuard/EasyList CSS / Legado 安全子集），按域名匹配命中净化
 - 上一章 / 下一章切换；优先后台无刷新加载，失败时自动跳转原页并自动进入阅读模式
 - 目录抽屉：识别当前页章节或拉取网站目录页，点击即可跳转
 - 7 套阅读主题 + 自定义主题配色（背景/文字/强调色/工具栏/边框/夜间模式）、雅黑/宋体/楷书/自定义字体、字号、字距、行距、段距、页面宽度、亮度、两端对齐
@@ -47,7 +48,7 @@ Legado Reader 是一款网页小说阅读器扩展，在小说章节网页上提
 | `tabs` | 查询当前活动标签页，以响应工具栏图标/右键菜单切换阅读模式 |
 | `scripting` | 对扩展安装前已打开的标签页补注入内容脚本，确保工具栏图标可用 |
 | `contextMenus` | 提供「在 Legado 阅读模式中打开/关闭当前页」「Legado 阅读器设置」右键菜单 |
-| `host_permissions`（http/https 全站） | 小说网站数量众多且用户自行访问；仅在当前页面提取正文、识别上下章/目录，并通过后台拉取当前页面链接指向的章节或目录，以及访问用户配置的 WebDAV 地址 |
+| `host_permissions`（http/https 全站） | 小说网站数量众多且用户自行访问；仅在当前页面提取正文、识别上下章/目录，并通过后台拉取当前页面链接指向的章节或目录，以及访问用户配置的 WebDAV 与社区规则源地址 |
 | Content Script 全站匹配 | 在用户打开的任意小说网页显示「阅」悬浮入口并响应阅读模式切换 |
 
 ## 数据使用声明（Chrome Web Store User Data 表单）
@@ -66,6 +67,7 @@ Legado Reader 是一款网页小说阅读器扩展，在小说章节网页上提
 - 正文识别采用通用启发式规则；测试页面可以从 `tests/fixtures/chapter1.html` 查看示例结构。
 - 「净化」仅移除当前阅读视图中的页面噪声（不修改原网页 DOM），请审核时理解为阅读模式正文提取/降噪功能，而非广告拦截产品。
 - WebDAV 功能仅在用户填写地址后，于点击测试 / 上传 / 恢复或开启自动同步时向该地址发请求，用于备份或恢复设置 JSON。
+- 社区规则源仅在用户填写地址并点击更新、或本地缓存过期自动刷新时拉取；只解析 CSS 选择器与安全正则，不执行规则中的 `@js:` 代码。
 
 ## 商店截图
 
@@ -80,7 +82,7 @@ Legado Reader 是一款网页小说阅读器扩展，在小说章节网页上提
 
 ## Firefox AMO 提交备注
 
-- 上传文件：`release/legado-reader-firefox-v0.2.5.xpi`。
+- 上传文件：`release/legado-reader-firefox-v0.2.6.xpi`。
 - 如审核要求源码包：提交本仓库的 `src/`、`scripts/`、`manifests/`、`package.json`、`package-lock.json`、`tsconfig.json`、`vite.config.ts`、`options.html`；构建步骤：`npm ci && npm run build`，输出目录 `dist/firefox`。
 - 不包含远程代码；`content.js` 为本地打包 IIFE，后台脚本仅使用标准 `fetch` 与 `DOMParser` 解析页面 HTML。
 

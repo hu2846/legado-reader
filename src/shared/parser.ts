@@ -1,5 +1,8 @@
+import { Readability } from '@mozilla/readability'
 import type { CatalogLink, ExtractedChapter, PurifyPrefs } from './types'
 import { cleanText } from './readerMath'
+import { getSiteContentSelectors, getSiteReplacements, getSiteSelectors } from './rulepack'
+import type { RulePack } from './rulepack'
 
 const STRUCTURAL_REMOVE_SELECTORS = [
   'script',
@@ -227,7 +230,12 @@ export function looksLikeScriptCode(raw: string): boolean {
   return false
 }
 
-function removeNoise(root: Element, prefs: PurifyPrefs): void {
+function removeNoise(
+  root: Element,
+  prefs: PurifyPrefs,
+  rulePack: RulePack | null = null,
+  host = '',
+): void {
   for (const sel of ALWAYS_REMOVE_SELECTORS) {
     safeQueryAll(root, sel).forEach((el) => el.remove())
   }
@@ -237,6 +245,11 @@ function removeNoise(root: Element, prefs: PurifyPrefs): void {
   if (prefs.enabled) {
     for (const sel of parseRemoveSelectors(prefs)) {
       safeQueryAll(root, sel).forEach((el) => el.remove())
+    }
+    if (prefs.siteRules !== false && rulePack && host) {
+      for (const sel of getSiteSelectors(rulePack, host)) {
+        safeQueryAll(root, sel).forEach((el) => el.remove())
+      }
     }
   }
   safeQueryAll(root, '*').forEach((el) => {
@@ -254,9 +267,14 @@ function removeNoise(root: Element, prefs: PurifyPrefs): void {
   }
 }
 
-function cloneCleaned(root: Element, prefs: PurifyPrefs): Element {
+function cloneCleaned(
+  root: Element,
+  prefs: PurifyPrefs,
+  rulePack: RulePack | null = null,
+  host = '',
+): Element {
   const clone = root.cloneNode(true) as Element
-  removeNoise(clone, prefs)
+  removeNoise(clone, prefs, rulePack, host)
   return clone
 }
 
@@ -271,11 +289,46 @@ function scoreElement(el: Element): number {
   return text.length - linkLength * 2 - anchors.length * 12
 }
 
-function pickContentRoot(doc: Document, prefs: PurifyPrefs): Element | null {
+function extractWithReadability(
+  doc: Document,
+  prefs: PurifyPrefs,
+  rulePack: RulePack | null,
+  host: string,
+): Element | null {
+  try {
+    const clone = doc.cloneNode(true) as Document
+    if (!clone || !clone.documentElement) return null
+    const article = new Readability(clone, { charThreshold: 120 }).parse()
+    if (!article?.content) return null
+    const wrapper = doc.createElement('div')
+    wrapper.innerHTML = article.content
+    removeNoise(wrapper, prefs, rulePack, host)
+    return wrapper
+  } catch (err) {
+    console.warn('[legado-reader] readability extract failed, fallback to heuristics', err)
+    return null
+  }
+}
+
+function pickContentRoot(
+  doc: Document,
+  prefs: PurifyPrefs,
+  rulePack: RulePack | null = null,
+  host = '',
+): Element | null {
   const body = doc.body || doc.documentElement
   if (!body) return null
   const seen = new Set<Element>()
   const candidates: Element[] = []
+  if (prefs.enabled && prefs.siteRules !== false && rulePack && host) {
+    for (const sel of getSiteContentSelectors(rulePack, host)) {
+      for (const el of safeQueryAll(doc, sel)) {
+        if (el === body || el === doc.documentElement || seen.has(el)) continue
+        seen.add(el)
+        candidates.push(el)
+      }
+    }
+  }
   for (const sel of CONTENT_CANDIDATE_SELECTORS) {
     for (const el of safeQueryAll(doc, sel)) {
       if (el === body || el === doc.documentElement || seen.has(el)) continue
@@ -283,16 +336,25 @@ function pickContentRoot(doc: Document, prefs: PurifyPrefs): Element | null {
       candidates.push(el)
     }
   }
-  const bodyCleaned = cloneCleaned(body, prefs)
+  const bodyCleaned = cloneCleaned(body, prefs, rulePack, host)
   const bodyScore = scoreElement(bodyCleaned)
   let best: { cleaned: Element; score: number } | null = null
   for (const el of candidates) {
-    const cleaned = cloneCleaned(el, prefs)
+    const cleaned = cloneCleaned(el, prefs, rulePack, host)
     const score = scoreElement(cleaned)
     if (score > 80 && (!best || score > best.score)) best = { cleaned, score }
   }
-  if (best && best.score >= bodyScore * 0.55) return best.cleaned
-  return bodyCleaned
+  const hadBest = !!best && best.score >= bodyScore * 0.55
+  const baseline = hadBest && best ? best.cleaned : bodyCleaned
+  if (prefs.enabled && prefs.autoDetect !== false) {
+    const auto = extractWithReadability(doc, prefs, rulePack, host)
+    const autoScore = auto ? scoreElement(auto) : 0
+    if (auto && autoScore > 80) {
+      // 没有可信候选时 Readability 可去掉页头页脚；已有高置信度容器时仅明显更优才替换。
+      if (!hadBest || !best || autoScore > best.score * 1.1) return auto
+    }
+  }
+  return baseline
 }
 
 function extractTextLines(root: Element): string[] {
@@ -586,12 +648,30 @@ export function extractChapter(
   doc: Document,
   url: string,
   purify: PurifyPrefs,
+  rulePack: RulePack | null = null,
 ): ExtractedChapter {
   const pageTitle = cleanText(doc.title || '')
   const chapterTitle = findChapterTitle(doc, pageTitle)
-  const contentRoot = pickContentRoot(doc, purify)
+  let host = ''
+  try {
+    host = new URL(url).hostname
+  } catch {
+    /* ignore */
+  }
+  const contentRoot = pickContentRoot(doc, purify, rulePack, host)
   const rawLines: string[] = contentRoot ? extractTextLines(contentRoot) : []
   const replaces = purify.enabled ? parseReplaceRules(purify.replaceRules) : []
+  if (purify.enabled && purify.siteRules !== false && rulePack && host) {
+    for (const rule of getSiteReplacements(rulePack, host)) {
+      if (!rule.pattern || rule.pattern.startsWith('@js:') || rule.replacement.startsWith('@js:')) continue
+      try {
+        const flags = (rule.flags || 'g').includes('g') ? rule.flags || 'g' : `${rule.flags || ''}g`
+        replaces.push({ pattern: new RegExp(rule.pattern, flags), replacement: rule.replacement })
+      } catch {
+        /* ignore invalid community regex */
+      }
+    }
+  }
   const cleaned: string[] = []
   let previous = ''
   for (const raw of rawLines) {
@@ -613,7 +693,7 @@ export function extractChapter(
   }
   const nav = findNavigation(doc, url)
   const catalogLinks = extractCatalogLinks(doc, url)
-  let host = ''
+  host = ''
   try {
     host = new URL(url).host
   } catch {

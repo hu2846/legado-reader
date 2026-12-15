@@ -1,6 +1,6 @@
 {
   "name": "legado-reader-extension",
-  "version": "0.2.5",
+  "version": "0.2.6",
   "private": true,
   "type": "module",
   "scripts": {
@@ -19,6 +19,7 @@
     "gen:icons": "node scripts/gen-icons.mjs"
   },
   "dependencies": {
+    "@mozilla/readability": "^0.6.0",
     "dexie": "^4.0.11",
     "preact": "^10.26.4"
   },

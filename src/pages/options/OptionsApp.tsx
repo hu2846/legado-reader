@@ -6,6 +6,12 @@ import {
 import { sendRuntimeMessage } from '../../shared/ext'
 import { clearProgress } from '../../shared/progress'
 import {
+  getRulePackSummary,
+  isRulePackStale,
+  loadRulePackCache,
+  refreshRulePack,
+} from '../../shared/rulepack'
+import {
   cancelWebDavAutoSync,
   loadSettings,
   saveSettings,
@@ -21,16 +27,28 @@ export function OptionsApp() {
   const [toast, setToast] = useState('')
   const [webdavBusy, setWebdavBusy] = useState(false)
   const [webdavStatus, setWebdavStatus] = useState('')
+  const [rulePackBusy, setRulePackBusy] = useState(false)
+  const [rulePackStatus, setRulePackStatus] = useState('')
   const settingsRef = useRef(settings)
   const toastTimer = useRef<number | null>(null)
   const webdavBusyRef = useRef(false)
   settingsRef.current = settings
 
   useEffect(() => {
-    void loadSettings().then((s) => {
+    void loadSettings().then(async (s) => {
       settingsRef.current = s
       setSettings(s)
       setLoaded(true)
+      const cache = await loadRulePackCache()
+      if (cache?.pack) {
+        if (s.prefs.purify.rulePackUrl && cache.sourceUrl === s.prefs.purify.rulePackUrl) {
+          setRulePackStatus(`已加载缓存：${getRulePackSummary(cache.pack)}`)
+        }
+      }
+      const url = s.prefs.purify.rulePackUrl.trim()
+      if (url && s.prefs.purify.siteRules !== false && (!cache || cache.sourceUrl !== url || isRulePackStale(cache))) {
+        void refreshRules(url, true)
+      }
     })
     const unsubSettings = subscribeSettings((s) => {
       settingsRef.current = s
@@ -56,6 +74,26 @@ export function OptionsApp() {
     settingsRef.current = next
     setSettings(next)
     void saveSettings(next)
+  }
+
+  const refreshRules = async (url = settingsRef.current.prefs.purify.rulePackUrl, silent = false) => {
+    const target = (url || '').trim()
+    if (!target) {
+      setRulePackStatus('未填写规则源地址')
+      if (!silent) showToast('请先填写规则源地址')
+      return
+    }
+    setRulePackBusy(true)
+    setRulePackStatus('正在更新规则源…')
+    const res = await refreshRulePack(target)
+    setRulePackBusy(false)
+    if (res.ok && res.pack) {
+      setRulePackStatus(`已更新：${getRulePackSummary(res.pack)}`)
+      if (!silent) showToast('规则源已更新')
+    } else {
+      setRulePackStatus(`失败：${res.error || '未知错误'}`)
+      if (!silent) showToast('规则源更新失败')
+    }
   }
 
   const updatePrefs = (updater: (prefs: Prefs) => void) => {
@@ -157,6 +195,58 @@ export function OptionsApp() {
           <p class="muted small">
             浏览器工具栏图标始终可用：点击一次进入阅读模式，再点一次退出。阅读主题、字体、字号、字距、行距、段距、页面宽度、亮度可在阅读器右上角「设置」里调整；改动即时生效并自动保存，下次进入自动应用。
           </p>
+        </section>
+
+        <section class="option-card">
+          <h2>自动识别与社区规则源</h2>
+          <label class="check-row">
+            <span>自动识别正文（Readability）</span>
+            <input
+              type="checkbox"
+              checked={settings.prefs.purify.autoDetect !== false}
+              onChange={(e) => {
+                const checked = (e.target as HTMLInputElement).checked
+                updatePrefs((p) => {
+                  p.purify.autoDetect = checked
+                })
+              }}
+            />
+          </label>
+          <label class="check-row">
+            <span>匹配站点规则（按域名生效，命中后净化）</span>
+            <input
+              type="checkbox"
+              checked={settings.prefs.purify.siteRules !== false}
+              onChange={(e) => {
+                const checked = (e.target as HTMLInputElement).checked
+                updatePrefs((p) => {
+                  p.purify.siteRules = checked
+                })
+              }}
+            />
+          </label>
+          <p class="muted small">
+            社区规则源支持 JSON 规则包、AdGuard/EasyList CSS 规则与 Legado 安全子集；远程 @js 规则不会执行。
+          </p>
+          <div class="field-label">社区规则源 URL</div>
+          <div class="rulepack-row">
+            <input
+              class="input"
+              type="url"
+              placeholder="https://example.com/rules.json"
+              value={settings.prefs.purify.rulePackUrl}
+              onInput={(e) => {
+                const value = (e.target as HTMLInputElement).value
+                updatePrefs((p) => {
+                  p.purify.rulePackUrl = value
+                })
+              }}
+            />
+            <button disabled={rulePackBusy} onClick={() => void refreshRules()}>
+              {rulePackBusy ? '更新中…' : '更新规则源'}
+            </button>
+          </div>
+          {rulePackStatus && <div class="status-line">{rulePackStatus}</div>}
         </section>
 
         <section class="option-card">

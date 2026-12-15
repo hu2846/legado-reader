@@ -58,6 +58,14 @@ interface FetchResult {
   error?: string
 }
 
+interface RulePackFetchResult {
+  ok: boolean
+  text?: string
+  finalUrl?: string
+  status?: number
+  error?: string
+}
+
 async function fetchHtml(url: string): Promise<FetchResult> {
   if (!url || !isHttpUrl(url)) {
     return { ok: false, error: '仅支持 http/https 页面' }
@@ -78,6 +86,37 @@ async function fetchHtml(url: string): Promise<FetchResult> {
       return { ok: false, status: res.status, error: '响应内容为空' }
     }
     return { ok: true, html, finalUrl: res.url || url, status: res.status }
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : String(err) }
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+async function fetchRulePack(url: string): Promise<RulePackFetchResult> {
+  if (!url || !isHttpUrl(url)) {
+    return { ok: false, error: '规则源仅支持 http/https 地址' }
+  }
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), 15000)
+  try {
+    const res = await fetch(url, {
+      headers: { Accept: 'application/json,text/plain,*/*' },
+      credentials: 'omit',
+      signal: controller.signal,
+    })
+    if (!res.ok) {
+      return { ok: false, status: res.status, error: `HTTP ${res.status} ${res.statusText}`.trim() }
+    }
+    const buf = await res.arrayBuffer()
+    if (buf.byteLength > 2 * 1024 * 1024) {
+      return { ok: false, status: res.status, error: '规则文件超过 2MB 限制' }
+    }
+    const text = new TextDecoder().decode(buf)
+    if (!text.trim()) {
+      return { ok: false, status: res.status, error: '规则源内容为空' }
+    }
+    return { ok: true, text, finalUrl: res.url || url, status: res.status }
   } catch (err) {
     return { ok: false, error: err instanceof Error ? err.message : String(err) }
   } finally {
@@ -130,6 +169,9 @@ api.runtime.onMessage.addListener((message: any, _sender: any, sendResponse: (re
       return false
     case 'FETCH_HTML':
       void fetchHtml(String(message.url || '')).then(sendResponse)
+      return true
+    case 'FETCH_RULEPACK':
+      void fetchRulePack(String(message.url || '')).then(sendResponse)
       return true
     case 'WEBDAV_TEST':
       void webdavTest(message.config).then(sendResponse)

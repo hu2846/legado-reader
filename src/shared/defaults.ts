@@ -204,6 +204,9 @@ export function resolveTheme(config: ReadConfig): ThemePalette {
 export function createDefaultPurify(): PurifyPrefs {
   return {
     enabled: true,
+    autoDetect: true,
+    siteRules: true,
+    rulePackUrl: '',
     removeSelectors: DEFAULT_REMOVE_SELECTORS,
     replaceRules: '',
   }

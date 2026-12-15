@@ -21,6 +21,9 @@ interface Props {
   onWebDavAction: (action: 'test' | 'upload' | 'download') => void
   webdavBusy: boolean
   webdavStatus: string
+  onRulePackRefresh: () => void
+  rulePackBusy: boolean
+  rulePackStatus: string
   onClose: () => void
 }
 
@@ -82,6 +85,9 @@ export function SettingsDrawer({
   onWebDavAction,
   webdavBusy,
   webdavStatus,
+  onRulePackRefresh,
+  rulePackBusy,
+  rulePackStatus,
   onClose,
 }: Props) {
   const prefs = settings.prefs
@@ -309,6 +315,49 @@ export function SettingsDrawer({
                 })
               }
             />
+          </section>
+
+          <section class="lr-setting-group">
+            <div class="lr-group-title">自动识别与社区规则源</div>
+            <Toggle
+              label="自动识别正文（Readability）"
+              checked={prefs.purify.autoDetect !== false}
+              onChange={(v) =>
+                onPrefs((p) => {
+                  p.purify.autoDetect = v
+                })
+              }
+            />
+            <Toggle
+              label="匹配站点规则（按域名生效）"
+              checked={prefs.purify.siteRules !== false}
+              onChange={(v) =>
+                onPrefs((p) => {
+                  p.purify.siteRules = v
+                })
+              }
+            />
+            <div class="lr-field-label">
+              社区规则源 URL（支持 JSON 规则包、AdGuard/EasyList CSS 规则、Legado 安全子集）
+            </div>
+            <div class="lr-rulepack-row">
+              <input
+                class="lr-input"
+                type="url"
+                aria-label="社区规则源地址"
+                placeholder="https://example.com/rules.json"
+                value={prefs.purify.rulePackUrl}
+                onInput={(e) =>
+                  onPrefs((p) => {
+                    p.purify.rulePackUrl = (e.target as HTMLInputElement).value
+                  })
+                }
+              />
+              <button class="lr-btn" disabled={rulePackBusy} onClick={onRulePackRefresh}>
+                {rulePackBusy ? '更新中…' : '更新规则源'}
+              </button>
+            </div>
+            {rulePackStatus && <div class="lr-webdav-status">{rulePackStatus}</div>}
           </section>
 
           <section class="lr-setting-group">

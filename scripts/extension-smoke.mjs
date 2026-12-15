@@ -493,6 +493,55 @@ try {
   assert((await mobile.locator('.lr-topbar.open').count()) === 1, '移动端上滑时菜单应显示')
   log('移动端 390×844：悬浮入口 / 3 秒自动隐藏 / 滚动隐藏 / 上滑显示正常')
 
+  // 12. Readability 自动识别正文（无常见正文 class 时也能剔除导航/页脚）
+  const autoPage = await context.newPage()
+  attachErrors(autoPage)
+  await autoPage.goto(`${staticBase}/auto-detect.html`, { waitUntil: 'networkidle' })
+  await autoPage.waitForSelector('.lr-float')
+  await autoPage.locator('.lr-float').click()
+  await autoPage.waitForSelector('.lr-para')
+  const autoText = await autoPage.locator('.lr-overlay').innerText()
+  assert(autoText.includes('自动识别正文段落一'), 'Readability 未识别到正文段落')
+  assert(autoText.includes('自动识别正文段落四'), 'Readability 未保留完整正文')
+  assert(!autoText.includes('首页导航'), 'Readability 自动识别后仍混入导航文字')
+  await autoPage.close()
+  log('Readability 自动识别：无常见正文 class 也能剔除导航与页脚')
+
+  // 13. 社区规则源：后台拉取、域名匹配选择器与安全替换
+  const rulePage = await context.newPage()
+  attachErrors(rulePage)
+  await rulePage.goto(`${staticBase}/rulepack-chapter.html`, { waitUntil: 'networkidle' })
+  await rulePage.waitForSelector('.lr-float')
+  await rulePage.locator('.lr-float').click()
+  await rulePage.waitForSelector('.lr-overlay')
+  await revealMenu(rulePage)
+  await rulePage.locator('.lr-topbar .lr-bar-btn', { hasText: '设置' }).click()
+  await rulePage.waitForSelector('.lr-settings-drawer')
+  await rulePage.locator('[aria-label="社区规则源地址"]').fill(`${staticBase}/rulepack.json`)
+  await rulePage.getByRole('button', { name: '更新规则源' }).click()
+  await rulePage.waitForFunction(
+    () =>
+      document
+        .querySelector('#legado-reader-root')
+        ?.shadowRoot?.querySelector('.lr-settings-drawer')
+        ?.textContent?.includes('已更新：'),
+    undefined,
+    { timeout: 8000 },
+  )
+  await rulePage.locator('[aria-label="关闭设置"]').click()
+  await rulePage.waitForFunction(
+    () => {
+      const text = document.querySelector('#legado-reader-root')?.shadowRoot?.querySelector('.lr-overlay')?.textContent || ''
+      return text.includes('第一段正文') && !text.includes('社区规则应移除') && !text.includes('广告词')
+    },
+    undefined,
+    { timeout: 8000 },
+  )
+  const ruleText = await rulePage.locator('.lr-overlay').innerText()
+  assert(ruleText.includes('第三段正常正文'), '规则源净化后丢失正常正文')
+  await rulePage.close()
+  log('社区规则源：后台拉取、域名命中移除推广节点并应用安全替换')
+
   if (errors.length > 0) {
     console.error('Browser errors:\n' + errors.join('\n'))
     process.exitCode = 1

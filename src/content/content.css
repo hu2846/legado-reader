@@ -579,6 +579,17 @@
   margin-top: 8px;
 }
 
+.lr-rulepack-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.lr-rulepack-row .lr-input {
+  flex: 1;
+  min-width: 0;
+}
+
 .lr-btn {
   border: 1px solid var(--lr-border);
   background: transparent;

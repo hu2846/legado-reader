@@ -44,6 +44,12 @@ export interface CustomThemeConfig {
 export interface PurifyPrefs {
   /** 是否启用正文净化 */
   enabled: boolean
+  /** 是否启用 Readability 等自动正文识别 */
+  autoDetect: boolean
+  /** 是否启用社区规则包按域名匹配 */
+  siteRules: boolean
+  /** 社区规则源 URL（JSON / AdGuard 过滤列表 / Legado 规则） */
+  rulePackUrl: string
   /** 需要从正文容器移除的 CSS 选择器，每行一个 */
   removeSelectors: string
   /** 自定义正则替换规则，每行一条：pattern=>replacement */
