@@ -1,5 +1,12 @@
 # 更新记录
 
+## v0.2.3 (2026-12-15)
+
+### 变更
+- 针对 `houhuayuan.vip` 与 `zhaoze.net` 优化正文净化：剔除正文内重复章节列表 `.seriesbox`、系列导航 `fieldset.series-container`、广告注入块 `stage-/zhaoz-entity-placement`、`seriesmeta`、`bb-likes`、`bb-fav`、`author-words` 等无用信息。
+- 上一章 / 下一章识别优化：优先使用 `.series-container .series-nav-left/right` 系列导航；排除 WordPress 博客「上一篇/下一篇」文章导航，避免误跳其他书；系列目录自动补回当前章并插入正确位置。
+- 阅读界面仅保留上下滑动/滚轮滚动，移除点击左右区域翻页；点击正文任意非交互区域仅切换菜单。
+
 ## v0.2.2 (2026-12-15)
 
 ### 变更

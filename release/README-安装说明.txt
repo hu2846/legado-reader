@@ -1,10 +1,10 @@
-Legado Reader v0.2.2 安装说明
+Legado Reader v0.2.3 安装说明
 ====================================
 
 1) Chrome / Edge（Windows / macOS / Linux）
-   - 最简单：直接选择已经解压好的文件夹 release/legado-reader-chrome-v0.2.2（里面第一层应看到 manifest.json）。
-   - 也可以解压 legado-reader-chrome-v0.2.2.zip 后，选择解压出来的文件夹。
-   - 注意：不要选择 release 目录，也不要选择 legado-reader-all-platforms-v0.2.2 汇总包解压目录
+   - 最简单：直接选择已经解压好的文件夹 release/legado-reader-chrome-v0.2.3（里面第一层应看到 manifest.json）。
+   - 也可以解压 legado-reader-chrome-v0.2.3.zip 后，选择解压出来的文件夹。
+   - 注意：不要选择 release 目录，也不要选择 legado-reader-all-platforms-v0.2.3 汇总包解压目录
      （这两个目录里没有 manifest.json，Edge 会报「无法加载清单」/「Manifest file is missing or unreadable」）。
    - Chrome 打开 chrome://extensions ，Edge 打开 edge://extensions 。
    - 开启右上角「开发者模式」。
@@ -14,7 +14,7 @@ Legado Reader v0.2.2 安装说明
 
 2) Firefox（Windows / macOS / Linux / Android）
    - Firefox 桌面版：打开 about:debugging#/runtime/this-firefox ，点击「临时载入附加组件」，
-     选择 legado-reader-firefox-v0.2.2.xpi（或解压后的 manifest.json）。
+     选择 legado-reader-firefox-v0.2.3.xpi（或解压后的 manifest.json）。
    - Firefox Android：需使用已签名 .xpi 或通过桌面 about:debugging 远程调试加载；
      未签名的 xpi 仅适合临时测试。
    - 正式发布/长期安装：使用 AMO 或 web-ext sign 对 .xpi 签名。
@@ -29,6 +29,6 @@ Legado Reader v0.2.2 安装说明
    - 在阅读器「设置 → WebDAV 设置备份 / 恢复」或扩展设置页配置 WebDAV 后，可上传/恢复全部设置。
 
 5) CRX 安装包（可选）
-   - legado-reader-chrome-v0.2.2.crx 由本机 Edge 使用项目密钥签名生成，可用于企业内部策略分发或支持 CRX 的 Chromium 环境。
+   - legado-reader-chrome-v0.2.3.crx 由本机 Edge 使用项目密钥签名生成，可用于企业内部策略分发或支持 CRX 的 Chromium 环境。
    - Chrome / Edge 官方桌面版通常会阻止直接安装非商店来源的 CRX；普通安装仍推荐使用上面的解压目录或上传商店。
    - 签名密钥位于 release/keys/legado-reader.pem，仅自己保存，不要公开或放进分发包，否则他人可冒用同一扩展 ID。

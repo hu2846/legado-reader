@@ -1,14 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Legado Reader · 网页小说阅读器",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "description": "在任意小说章节页点击工具栏图标或悬浮按钮进入阅读模式：正文净化、上下章、目录、主题排版、WebDAV 设置备份。",
-  "browser_specific_settings": {
-    "gecko": {
-      "id": "legado-reader@local",
-      "strict_min_version": "121.0"
-    }
-  },
   "icons": {
     "16": "icons/icon16.png",
     "32": "icons/icon32.png",
@@ -23,12 +17,10 @@
     }
   },
   "background": {
-    "scripts": ["background.js"]
+    "service_worker": "background.js",
+    "type": "module"
   },
-  "options_ui": {
-    "page": "options.html",
-    "open_in_tab": true
-  },
+  "options_page": "options.html",
   "content_scripts": [
     {
       "matches": ["http://*/*", "https://*/*"],

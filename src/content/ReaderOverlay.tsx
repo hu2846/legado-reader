@@ -402,20 +402,11 @@ export function ReaderOverlay() {
     scheduleProgressSave()
   }
 
-  const scrollStep = (dir: 1 | -1) => {
-    const el = scrollRef.current
-    if (!el) return
-    el.scrollBy({ top: dir * Math.max(120, el.clientHeight * 0.86), behavior: 'smooth' })
-  }
-
   const handleMainClick = (e: MouseEvent) => {
     const target = e.target as HTMLElement
     if (target.closest('button, a, input, textarea, select, label')) return
-    const rect = (e.currentTarget as HTMLElement).getBoundingClientRect()
-    const relX = (e.clientX - rect.left) / Math.max(1, rect.width)
-    if (relX < 1 / 3) scrollStep(-1)
-    else if (relX > 2 / 3) scrollStep(1)
-    else if (menuOpenRef.current) hideMenu()
+    // 仅保留上下滑动/滚轮滚动阅读；点击正文任意非交互区域仅切换菜单，不再点击翻页
+    if (menuOpenRef.current) hideMenu()
     else showMenuTemporarily()
   }
 

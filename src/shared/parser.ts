@@ -19,6 +19,37 @@ const STRUCTURAL_REMOVE_SELECTORS = [
   '[aria-hidden="true"]',
 ]
 
+/**
+ * 这些选择器属于站点导航 / 章节列表重复显示 / 广告注入 / 互动按钮等阅读噪声，
+ * 无论用户是否自定义移除选择器，都从正文副本中剔除（已在 houhuayuan.vip / zhaoze.net 实测）。
+ */
+const ALWAYS_REMOVE_SELECTORS = [
+  '.seriesbox',
+  '.seriesmeta',
+  '#series-part-data',
+  '.serieslist-ul',
+  'fieldset.series-container',
+  '.series-container',
+  '.series-nav-left',
+  '.series-nav-right',
+  '.bb-likes',
+  '.bb-fav',
+  '.clear-me',
+  '[class*="entity-placement"]',
+  '[class*="before-end-of-content"]',
+  '[id^="stage-"]',
+  '[id^="zhaoz-"]',
+  '.author-words',
+  '.check-my-bookmark',
+  '.pay-me-yeah',
+  '.related-post',
+  '.author-info',
+  '.entry-footer',
+  '.entry-header',
+  '.post-navigation',
+  '.yarpp-related',
+]
+
 const CONTENT_CANDIDATE_SELECTORS = [
   '#content',
   '#chaptercontent',
@@ -147,6 +178,9 @@ export function applyReplaceRules(line: string, rules: ReplaceRule[]): string {
 }
 
 function removeNoise(root: Element, prefs: PurifyPrefs): void {
+  for (const sel of ALWAYS_REMOVE_SELECTORS) {
+    safeQueryAll(root, sel).forEach((el) => el.remove())
+  }
   for (const sel of STRUCTURAL_REMOVE_SELECTORS) {
     safeQueryAll(root, sel).forEach((el) => el.remove())
   }
@@ -295,10 +329,48 @@ function navScore(text: string, kind: 'prev' | 'next'): number {
   return 1
 }
 
+function getSeriesNav(doc: Document, baseUrl: string): { prevUrl: string; nextUrl: string } | null {
+  const container =
+    doc.querySelector('fieldset.series-container') ||
+    doc.querySelector('.series-container') ||
+    doc.querySelector('.series-nav-left, .series-nav-right')?.parentElement
+  if (!container) return null
+  const left = container.querySelector('.series-nav-left a[href]')
+  const right = container.querySelector('.series-nav-right a[href]')
+  const prevUrl = left ? normalizeUrl(left.getAttribute('href') || '', baseUrl) : ''
+  const nextUrl = right ? normalizeUrl(right.getAttribute('href') || '', baseUrl) : ''
+  return { prevUrl, nextUrl }
+}
+
+function isInsidePostNavigation(a: Element): boolean {
+  try {
+    if (typeof a.closest === 'function') {
+      return !!a.closest('.post-navigation, nav.navigation, .nav-links')
+    }
+  } catch {
+    /* ignore */
+  }
+  return false
+}
+
 function findNavigation(
   doc: Document,
   baseUrl: string,
 ): { prevUrl: string; nextUrl: string; catalogUrl: string } {
+  // 1) WordPress 系列插件（houhuayuan.vip / zhaoze.net 使用）：系列容器内的上一章/下一章最准确
+  const seriesNav = getSeriesNav(doc, baseUrl)
+  if (seriesNav) {
+    let catalogUrl = ''
+    for (const a of collectAnchors(doc, baseUrl)) {
+      if (a.text.length <= 16 && CATALOG_TEXT_RE.test(a.text)) {
+        catalogUrl = a.url
+        break
+      }
+    }
+    return { ...seriesNav, catalogUrl }
+  }
+
+  // 2) 通用页面：按链接文字识别上一章/下一章，排除博客「上一篇/下一篇」文章导航
   const anchors = collectAnchors(doc, baseUrl)
   let prevUrl = ''
   let prevScore = 0
@@ -306,6 +378,7 @@ function findNavigation(
   let nextScore = 0
   let catalogUrl = ''
   for (const a of anchors) {
+    if (isInsidePostNavigation(a.el)) continue
     const ps = navScore(a.text, 'prev')
     if (ps > prevScore) {
       prevScore = ps
@@ -319,8 +392,32 @@ function findNavigation(
     if (!catalogUrl && a.text.length <= 16 && CATALOG_TEXT_RE.test(a.text)) {
       catalogUrl = a.url
     }
-    if (!prevUrl && a.rel.includes('prev')) prevUrl = a.url
-    if (!nextUrl && a.rel.includes('next')) nextUrl = a.url
+    const looksLikePostNav = /上一篇|下一篇|上篇文章|下篇文章/.test(a.text)
+    if (!prevUrl && a.rel.includes('prev') && !looksLikePostNav) prevUrl = a.url
+    if (!nextUrl && a.rel.includes('next') && !looksLikePostNav) nextUrl = a.url
+  }
+  // rel=prev/next 兜底也排除文章导航容器与「文章」字样
+  if (!prevUrl) {
+    for (const el of safeQueryAll(doc, 'a[rel="prev"]')) {
+      if (isInsidePostNavigation(el)) continue
+      if (/上一篇|上篇文章/.test(cleanText(el.textContent || ''))) continue
+      const url = normalizeUrl(el.getAttribute('href') || '', baseUrl)
+      if (url) {
+        prevUrl = url
+        break
+      }
+    }
+  }
+  if (!nextUrl) {
+    for (const el of safeQueryAll(doc, 'a[rel="next"]')) {
+      if (isInsidePostNavigation(el)) continue
+      if (/下一篇|下篇文章/.test(cleanText(el.textContent || ''))) continue
+      const url = normalizeUrl(el.getAttribute('href') || '', baseUrl)
+      if (url) {
+        nextUrl = url
+        break
+      }
+    }
   }
   return { prevUrl, nextUrl, catalogUrl }
 }
@@ -330,7 +427,47 @@ function isChapterLikeText(text: string): boolean {
   return CHAPTER_LINK_RE.test(text)
 }
 
+/**
+ * 系列插件目录（.seriesbox / .serieslist-ul）通常只列出其他章节，不包含当前章；
+ * 结合 .series-container 的上一章/下一章把当前章插回正确位置，得到完整且有序的目录。
+ */
+function extractSeriesCatalog(doc: Document, baseUrl: string): CatalogLink[] {
+  const box = doc.querySelector('.seriesbox') || doc.querySelector('.serieslist-ul')
+  if (!box) return []
+  const links: CatalogLink[] = []
+  const seen = new Set<string>()
+  for (const a of safeQueryAll(box, 'a[href]')) {
+    const url = normalizeUrl(a.getAttribute('href') || '', baseUrl)
+    if (!url) continue
+    const title = cleanText(a.getAttribute('title') || a.textContent || '')
+    if (!title || title.length > 80) continue
+    if (seen.has(url)) continue
+    seen.add(url)
+    links.push({ title, url })
+  }
+  if (links.length === 0) return []
+  const nav = getSeriesNav(doc, baseUrl)
+  const currentTitle = findChapterTitle(doc, cleanText(doc.title || ''))
+  const current: CatalogLink = { title: currentTitle, url: baseUrl }
+  if (links.some((l) => l.url === baseUrl)) return links
+  let insertAt = 0
+  if (nav?.prevUrl) {
+    const idx = links.findIndex((l) => l.url === nav.prevUrl)
+    insertAt = idx >= 0 ? idx + 1 : 0
+  } else if (nav?.nextUrl) {
+    const idx = links.findIndex((l) => l.url === nav.nextUrl)
+    insertAt = idx >= 0 ? idx : 0
+  } else {
+    insertAt = links.length
+  }
+  const result = links.slice()
+  result.splice(insertAt, 0, current)
+  return result
+}
+
 export function extractCatalogLinks(doc: Document, baseUrl: string): CatalogLink[] {
+  const seriesCatalog = extractSeriesCatalog(doc, baseUrl)
+  if (seriesCatalog.length >= 2) return seriesCatalog
   const anchors = collectAnchors(doc, baseUrl).filter((a) => a.url !== baseUrl)
   const chapterAnchors = anchors.filter((a) => isChapterLikeText(a.text))
   const groups = new Map<Element, AnchorInfo[]>()

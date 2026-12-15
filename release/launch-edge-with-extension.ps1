@@ -1,5 +1,5 @@
 $ErrorActionPreference = 'Stop'
-$ext = Join-Path $PSScriptRoot 'legado-reader-chrome-v0.2.2'
+$ext = Join-Path $PSScriptRoot 'legado-reader-chrome-v0.2.3'
 $candidates = @((Join-Path ${env:ProgramFiles(x86)} 'Microsoft\Edge\Application\msedge.exe'), (Join-Path $env:ProgramFiles 'Microsoft\Edge\Application\msedge.exe'))
 $edge = $candidates | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
 if (-not $edge) { Write-Host '未找到 Microsoft Edge'; Read-Host '按回车退出'; exit 1 }
