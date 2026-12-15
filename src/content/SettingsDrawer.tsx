@@ -1,4 +1,8 @@
-import { createDefaultReadConfig } from '../shared/defaults'
+import {
+  createDefaultCustomTheme,
+  createDefaultReadConfig,
+  CUSTOM_THEME_INDEX,
+} from '../shared/defaults'
 import { clamp } from '../shared/readerMath'
 import type {
   Prefs,
@@ -98,6 +102,16 @@ export function SettingsDrawer({
     })
   }
 
+  const setCustomTheme = (patch: Partial<ReadConfig['customTheme']>) => {
+    onConfig({
+      customTheme: {
+        ...createDefaultCustomTheme(),
+        ...(config.customTheme || {}),
+        ...patch,
+      },
+    })
+  }
+
   return (
     <div class="lr-mask lr-settings-mask" onClick={onClose}>
       <aside class="lr-drawer lr-settings-drawer" onClick={(e) => e.stopPropagation()}>
@@ -111,21 +125,60 @@ export function SettingsDrawer({
           <section class="lr-setting-group">
             <div class="lr-group-title">阅读主题</div>
             <div class="lr-theme-dots">
-              {[0, 1, 2, 3, 4, 5, 6].map((index) => (
+              {[0, 1, 2, 3, 4, 5, 6, CUSTOM_THEME_INDEX].map((index) => (
                 <button
                   key={index}
                   class={`lr-theme-dot ${config.theme === index ? 'selected' : ''}`}
                   style={{
                     background:
-                      index === 6
+                      index === CUSTOM_THEME_INDEX
+                        ? `linear-gradient(135deg, ${config.customTheme?.bg || '#ede7da'} 0 50%, ${config.customTheme?.accent || '#e53935'} 50% 100%)`
+                        : index === 6
                         ? '#111'
                         : ['#faf5eb', '#f5eacc', '#e6f2e6', '#e4f1f5', '#f5e4e4', '#e0e0e0'][index],
                   }}
-                  title={['默认纸张', '暖黄', '护眼绿', '清新蓝', '樱粉', '素灰', '夜间'][index]}
+                  title={['默认纸张', '暖黄', '护眼绿', '清新蓝', '樱粉', '素灰', '夜间', '自定义主题'][index]}
                   onClick={() => onConfig({ theme: index })}
                 />
               ))}
             </div>
+            {config.theme === CUSTOM_THEME_INDEX && (
+              <div class="lr-custom-theme">
+                {(
+                  [
+                    ['背景色', 'bg'],
+                    ['文字色', 'text'],
+                    ['强调色', 'accent'],
+                    ['工具栏背景', 'barBg'],
+                    ['工具栏文字', 'barText'],
+                    ['边框/分隔线', 'border'],
+                  ] as [string, keyof Pick<ReadConfig['customTheme'], 'bg' | 'text' | 'accent' | 'barBg' | 'barText' | 'border'>][]
+                ).map(([label, key]) => (
+                  <label class="lr-color-row" key={key}>
+                    <span>{label}</span>
+                    <input
+                      type="color"
+                      aria-label={`自定义主题${label}`}
+                      value={config.customTheme?.[key] || createDefaultCustomTheme()[key]}
+                      onInput={(e) =>
+                        setCustomTheme({ [key]: (e.target as HTMLInputElement).value })
+                      }
+                    />
+                  </label>
+                ))}
+                <Toggle
+                  label="夜间模式（影响亮度与深色样式）"
+                  checked={!!config.customTheme?.night}
+                  onChange={(v) => setCustomTheme({ night: v })}
+                />
+                <button
+                  class="lr-btn lr-reset-custom"
+                  onClick={() => onConfig({ customTheme: createDefaultCustomTheme() })}
+                >
+                  恢复默认自定义配色
+                </button>
+              </div>
+            )}
           </section>
 
           <section class="lr-setting-group">

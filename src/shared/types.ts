@@ -27,6 +27,18 @@ export interface ReadConfig {
   hangingPunctuation: boolean
   bgAlpha: number
   padding: PaddingConfig
+  /** 自定义主题（theme === CUSTOM_THEME_INDEX 时生效） */
+  customTheme: CustomThemeConfig
+}
+
+export interface CustomThemeConfig {
+  bg: string
+  text: string
+  accent: string
+  barBg: string
+  barText: string
+  border: string
+  night: boolean
 }
 
 export interface PurifyPrefs {

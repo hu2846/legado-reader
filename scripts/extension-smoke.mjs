@@ -19,6 +19,14 @@ function assert(cond, msg) {
 }
 const log = (msg) => console.log(`✓ ${msg}`)
 
+async function revealMenu(page) {
+  if ((await page.locator('.lr-topbar.open').count()) > 0) return
+  const box = await page.locator('.lr-main').boundingBox()
+  if (!box) throw new Error('lr-main not visible')
+  await page.mouse.click(box.x + box.width / 2, box.y + Math.min(box.height / 2, 260))
+  await page.waitForSelector('.lr-topbar.open', { timeout: 2500 })
+}
+
 // ---------- 静态测试页服务器 ----------
 const staticServer = http.createServer(async (req, res) => {
   const urlPath = decodeURIComponent((req.url || '/').split('?')[0])
@@ -156,6 +164,45 @@ try {
   await page.screenshot({ path: resolve(artifacts, 'web-reader-desktop.png') })
   log('进入阅读器：标题、正文与净化结果正确')
 
+  // 3b. 菜单自动隐藏：进入 3 秒后隐藏；向下滚动隐藏；向上滚动（上滑）显示
+  const menuVisibleInitially = await page.locator('.lr-topbar.open').count()
+  assert(menuVisibleInitially === 1, '进入阅读模式时菜单应先显示')
+  await page.waitForTimeout(3300)
+  const menuAfter3s = await page.locator('.lr-topbar.open').count()
+  assert(menuAfter3s === 0, '进入阅读模式 3 秒后菜单应自动隐藏')
+  await revealMenu(page)
+  await page.evaluate(() => {
+    const root = document.querySelector('#legado-reader-root')?.shadowRoot
+    const main = root?.querySelector('.lr-main')
+    if (main) main.style.paddingBottom = '1400px'
+  })
+  await page.waitForTimeout(80)
+  await page.evaluate(() => {
+    const root = document.querySelector('#legado-reader-root')?.shadowRoot
+    const main = root?.querySelector('.lr-main')
+    if (main) main.scrollTop = 320
+  })
+  await page.waitForTimeout(250)
+  const menuAfterScrollDown = await page.locator('.lr-topbar.open').count()
+  assert(menuAfterScrollDown === 0, '向下滚动时菜单应隐藏')
+  await page.evaluate(() => {
+    const root = document.querySelector('#legado-reader-root')?.shadowRoot
+    const main = root?.querySelector('.lr-main')
+    if (main) main.scrollTop = 80
+  })
+  await page.waitForTimeout(250)
+  const menuAfterScrollUp = await page.locator('.lr-topbar.open').count()
+  assert(menuAfterScrollUp === 1, '向上滚动（上滑）时菜单应显示')
+  await page.evaluate(() => {
+    const root = document.querySelector('#legado-reader-root')?.shadowRoot
+    const main = root?.querySelector('.lr-main')
+    if (main) {
+      main.style.paddingBottom = ''
+      main.scrollTop = 0
+    }
+  })
+  log('菜单自动隐藏：进入 3 秒后隐藏 / 向下滚动隐藏 / 上滑显示')
+
   // 4. 下一章：通过 background FETCH_HTML 无刷新加载
   await page.locator('.lr-chapter-nav .lr-btn', { hasText: '下一章' }).click()
   await page.waitForFunction(
@@ -171,6 +218,7 @@ try {
   log('下一章：后台拉取并解析成功，标签页 URL 保持不变')
 
   // 5. 目录抽屉：拉取目录页并点击跳转
+  await revealMenu(page)
   await page.locator('.lr-topbar .lr-bar-btn', { hasText: '目录' }).click()
   await page.waitForFunction(
     () =>
@@ -191,6 +239,7 @@ try {
   log('目录抽屉：拉取目录页、显示 4 章并成功跳转')
 
   // 6. 阅读设置即时生效
+  await revealMenu(page)
   await page.locator('.lr-topbar .lr-bar-btn', { hasText: '设置' }).click()
   await page.waitForSelector('.lr-settings-drawer')
   await page.locator('.lr-theme-dot').nth(6).click()
@@ -207,6 +256,17 @@ try {
     .evaluate((el) => getComputedStyle(el).fontSize)
   assert(parseFloat(fontAfter) === parseFloat(fontBefore) + 2, '字号增加未即时生效')
   log(`阅读设置即时生效：夜间主题 + 字号 ${fontBefore} -> ${fontAfter}`)
+
+  // 6b. 自定义主题颜色即时生效
+  await page.locator('.lr-theme-dot').nth(7).click()
+  await page.locator('[aria-label="自定义主题背景色"]').evaluate((el) => {
+    el.value = '#123456'
+    el.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+  const customBg = await page.locator('.lr-overlay').evaluate((el) => getComputedStyle(el).backgroundColor)
+  assert(customBg === 'rgb(18, 52, 86)', `自定义主题背景色未生效：${customBg}`)
+  await page.locator('.lr-theme-dot').nth(6).click()
+  log('自定义主题：背景色 #123456 即时生效')
 
   // 7. WebDAV：测试连接 / 上传 / 修改后恢复
   await page.locator('[aria-label="WebDAV 地址"]').fill(davBase)
@@ -289,6 +349,7 @@ try {
   log('再次进入自动应用保存的设置（夜间主题 + 20px 字号）')
 
   // 10. 工具栏消息路径（background -> content script 的 LEGADO_TOGGLE_READER）
+  await revealMenu(page)
   await page.locator('.lr-topbar .lr-bar-btn', { hasText: '退出' }).click()
   await page.waitForFunction(
     () => !document.querySelector('#legado-reader-root')?.shadowRoot?.querySelector('.lr-overlay'),
@@ -328,13 +389,31 @@ try {
   const mobileTitle = await mobile.locator('.lr-title').innerText()
   assert(mobileTitle === '第2章 旧书摊', '移动端阅读页标题不对')
   await mobile.screenshot({ path: resolve(artifacts, 'web-reader-mobile.png') })
-  const mainBox = await mobile.locator('.lr-main').boundingBox()
-  assert(!!mainBox, '移动端正文区域不可见')
-  await mobile.mouse.click(mainBox.x + mainBox.width / 2, mainBox.y + mainBox.height / 2)
+  assert((await mobile.locator('.lr-topbar.open').count()) === 1, '移动端进入阅读模式时菜单应先显示')
+  await mobile.waitForTimeout(3300)
+  assert((await mobile.locator('.lr-topbar.open').count()) === 0, '移动端进入 3 秒后菜单应自动隐藏')
+  await revealMenu(mobile)
+  await mobile.evaluate(() => {
+    const root = document.querySelector('#legado-reader-root')?.shadowRoot
+    const main = root?.querySelector('.lr-main')
+    if (main) main.style.paddingBottom = '1400px'
+  })
+  await mobile.waitForTimeout(80)
+  await mobile.evaluate(() => {
+    const root = document.querySelector('#legado-reader-root')?.shadowRoot
+    const main = root?.querySelector('.lr-main')
+    if (main) main.scrollTop = 320
+  })
   await mobile.waitForTimeout(250)
-  const menuOpenCount = await mobile.locator('.lr-overlay.lr-menu-open').count()
-  assert(menuOpenCount === 0, '移动端点击中部应隐藏工具栏')
-  log('移动端 390×844：悬浮入口 / 阅读模式 / 点击中部切换工具栏正常')
+  assert((await mobile.locator('.lr-topbar.open').count()) === 0, '移动端向下滚动时菜单应隐藏')
+  await mobile.evaluate(() => {
+    const root = document.querySelector('#legado-reader-root')?.shadowRoot
+    const main = root?.querySelector('.lr-main')
+    if (main) main.scrollTop = 80
+  })
+  await mobile.waitForTimeout(250)
+  assert((await mobile.locator('.lr-topbar.open').count()) === 1, '移动端上滑时菜单应显示')
+  log('移动端 390×844：悬浮入口 / 3 秒自动隐藏 / 滚动隐藏 / 上滑显示正常')
 
   if (errors.length > 0) {
     console.error('Browser errors:\n' + errors.join('\n'))

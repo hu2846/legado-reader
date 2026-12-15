@@ -5,7 +5,7 @@
 | 项目 | 内容 |
 |---|---|
 | 名称 | Legado Reader · 网页小说阅读器 |
-| 版本 | 0.2.0 |
+| 版本 | 0.2.1 |
 | 分类 | Productivity（效率）/ Reading（阅读） |
 | 语言 | 简体中文（可补充 English） |
 | 主页 | https://github.com/hu2846/legado-reader |
@@ -25,7 +25,7 @@ Legado Reader 是一款参考 legado 阅读体验实现的网页小说阅读器�
 - 自动识别章节正文并净化站点噪声（导航、广告位、推荐区块、无关文字）
 - 上一章 / 下一章切换；优先后台无刷新加载，失败时自动跳转原页并自动进入阅读模式
 - 目录抽屉：识别当前页章节或拉取网站目录页，点击即可跳转
-- 7 套阅读主题、雅黑/宋体/楷书/自定义字体、字号、字距、行距、段距、页面宽度、亮度、两端对齐
+- 7 套阅读主题 + 自定义主题配色（背景/文字/强调色/工具栏/边框/夜间模式）、雅黑/宋体/楷书/自定义字体、字号、字距、行距、段距、页面宽度、亮度、两端对齐
 - 所有设置保存在本地并在每次进入时自动应用
 - 按章节 URL 记住滚动进度
 - 支持自定义净化规则（CSS 移除选择器 + 正则替换）
@@ -79,6 +79,7 @@ Legado Reader 是一款参考 legado 阅读体验实现的网页小说阅读器�
 
 ## Firefox AMO 提交备注
 
-- 上传文件：`release/legado-reader-firefox-v0.2.0.xpi`。
+- 上传文件：`release/legado-reader-firefox-v0.2.1.xpi`。
 - 如审核要求源码包：提交本仓库的 `src/`、`scripts/`、`manifests/`、`package.json`、`package-lock.json`、`tsconfig.json`、`vite.config.ts`、`options.html`；构建步骤：`npm ci && npm run build`，输出目录 `dist/firefox`。
 - 不包含远程代码；`content.js` 为本地打包 IIFE，后台脚本仅使用标准 `fetch` 与 `DOMParser` 解析页面 HTML。
+

@@ -1,4 +1,4 @@
-# Legado Reader · 网页小说阅读器扩展（v0.2.0）
+# Legado Reader · 网页小说阅读器扩展（v0.2.1）
 
 参考 `hu2846/legado` 的阅读体验实现的浏览器扩展：在任意小说章节网页点击**浏览器工具栏图标**或页面右下角「**阅**」悬浮按钮，即可进入沉浸式阅读模式。已移除书架、详情页与书源搜索，聚焦网页小说阅读。
 
@@ -13,21 +13,12 @@
 | 正文识别与净化 | ✅ | 启发式定位正文容器；移除 script/style/导航/广告/推荐等噪声；内置噪声行过滤；支持自定义 CSS 选择器与 `正则=>替换` 规则 |
 | 上一章 / 下一章 | ✅ | 从当前页链接识别；优先通过后台 `FETCH_HTML` 无刷新加载并重新提取，失败时自动跳转原网页并在加载后自动进入阅读模式 |
 | 目录 | ✅ | 优先使用当前页章节链接；不足时拉取页面「目录」链接并解析章节列表；抽屉点击跳转 |
-| 阅读设置 | ✅ | 7 套主题、雅黑/宋体/楷书/自定义字体、字号、字距、行距、段距、页面宽度、两端对齐、亮度、净化规则、悬浮按钮开关 |
+| 阅读设置 | ✅ | 7 套预置主题 + 自定义主题（背景/文字/强调色/工具栏/边框/夜间模式）、雅黑/宋体/楷书/自定义字体、字号、字距、行距、段距、页面宽度、两端对齐、亮度、净化规则、悬浮按钮开关 |
 | 设置持久化 | ✅ | 写入 `chrome.storage.local: legado.settings.v2`；每次进入阅读模式自动加载并应用；改动即时生效 |
 | 阅读进度 | ✅ | 按章节 URL 保存滚动位置（`legado.progress.v1`），再次打开同一章自动恢复；退出/隐藏页面立即保存 |
 | WebDAV 备份/恢复 | ✅ | 标准 WebDAV `PUT` / `GET` / `OPTIONS` / `MKCOL`；Basic Auth；支持上传设置 JSON、从远端恢复设置、测试连接；阅读器设置面板与扩展设置页均可用 |
-| 响应式 / 手机端 | ✅ | 阅读器与设置面板适配 390px 手机视口，触控点击中部显隐工具栏 |
+| 响应式 / 手机端 | ✅ | 阅读器与设置面板适配 390px 手机视口；桌面与手机端菜单进入 3 秒自动隐藏、滚动隐藏、上滑显示 |
 | 多浏览器 | ✅ | Chrome / Edge（MV3 `service_worker`）与 Firefox（MV3 `background.scripts` + gecko id）；内容脚本打包为 IIFE |
-
-## 为什么不使用 Rust
-
-| 维度 | 说明 |
-|---|---|
-| 性能瓶颈 | 阅读器瓶颈是网络请求、HTML 解析与 DOM 渲染，属于 I/O 与浏览器引擎工作，不是 CPU 密集计算 |
-| 包体与兼容 | Rust/WASM 会增加二进制体积、构建复杂度与移动端内存占用；当前 Content Script 仅 ~55KB（压缩前） |
-| 技术方案 | TypeScript + Preact + Vite + esbuild；纯 DOM 解析（`DOMParser`）；`chrome.storage.local` 轻量存储 |
-| 何时引入 Rust | 后续如做大规模 EPUB 解析、复杂文本排版/分页引擎、图片处理等重计算模块，可单独编译 WASM 按需加载 |
 
 ## 安装到浏览器
 
@@ -44,12 +35,12 @@ npm run package      # 生成 release/ 下的 zip / xpi 安装包与校验和
 
 | 文件 | 用途 |
 |---|---|
-| `release/legado-reader-chrome-v0.2.0/` | 已解压好的 Chrome / Edge 目录，直接用它「加载已解压的扩展程序」 |
-| `release/legado-reader-firefox-v0.2.0/` | 已解压好的 Firefox 目录（`about:debugging` 选其中的 `manifest.json`） |
-| `release/legado-reader-chrome-v0.2.0.zip` | Chrome / Edge 安装包（解压后在扩展管理页「加载已解压的扩展程序」，或用于 Chrome Web Store 上传） |
-| `release/legado-reader-firefox-v0.2.0.xpi` | Firefox 安装包（`about:debugging` 临时载入，或签名后分发/上架 AMO） |
-| `release/legado-reader-chrome-v0.2.0.crx` | CRX3 签名安装包（由本机 Edge 打包，扩展 ID `igjacipbgefokhpabdigpdadaihfcheh`；适合企业策略分发，普通 Chrome/Edge 可能阻止非商店 CRX 直接安装） |
-| `release/legado-reader-all-platforms-v0.2.0.zip` | 汇总包（含上面两个安装包、安装说明与 SHA256 校验和；**不要**把这个汇总包的解压目录直接加载到 Edge，里面没有 manifest.json） |
+| `release/legado-reader-chrome-v0.2.1/` | 已解压好的 Chrome / Edge 目录，直接用它「加载已解压的扩展程序」 |
+| `release/legado-reader-firefox-v0.2.1/` | 已解压好的 Firefox 目录（`about:debugging` 选其中的 `manifest.json`） |
+| `release/legado-reader-chrome-v0.2.1.zip` | Chrome / Edge 安装包（解压后在扩展管理页「加载已解压的扩展程序」，或用于 Chrome Web Store 上传） |
+| `release/legado-reader-firefox-v0.2.1.xpi` | Firefox 安装包（`about:debugging` 临时载入，或签名后分发/上架 AMO） |
+| `release/legado-reader-chrome-v0.2.1.crx` | CRX3 签名安装包（由本机 Edge 打包，扩展 ID `igjacipbgefokhpabdigpdadaihfcheh`；适合企业策略分发，普通 Chrome/Edge 可能阻止非商店 CRX 直接安装） |
+| `release/legado-reader-all-platforms-v0.2.1.zip` | 汇总包（含上面两个安装包、安装说明与 SHA256 校验和；**不要**把这个汇总包的解压目录直接加载到 Edge，里面没有 manifest.json） |
 | `release/启动Edge并加载扩展.cmd` | 一键启动本机 Edge 并加载已解压扩展（使用独立调试配置目录） |
 | `release/README-安装说明.txt` | 三个平台的安装步骤速查 |
 | `release/SHA256SUMS.txt` | 安装包 SHA-256 校验和 |
@@ -70,7 +61,7 @@ npm run package      # 生成 release/ 下的 zip / xpi 安装包与校验和
 1. 打开任意小说章节网页（例如 `https://小说站/book/1/1.html`）。
 2. 点击浏览器工具栏的扩展图标 **或** 页面右下角「阅」悬浮按钮进入阅读模式。
 3. 顶部栏：退出、净化开关、目录、设置；底部栏：上一章、下一章、目录、设置。
-4. 点击正文左侧 1/3 向上翻一屏、右侧 1/3 向下翻一屏、中间 1/3 显隐工具栏；键盘 `←` / `→` 切换上一章/下一章，`Esc` 关闭或退出。
+4. 菜单行为：进入阅读模式或切换章节后，顶/底栏显示 3 秒自动隐藏；向下滚动时自动隐藏；向上滚动（上滑回看上文）时重新显示并在停止后 3 秒隐藏；点击正文中间 1/3 也可临时显示/隐藏。点击左侧 1/3 向上翻一屏、右侧 1/3 向下翻一屏；键盘 `←` / `→` 切换上一章/下一章，`Esc` 关闭或退出。
 5. 设置面板内可改主题、字体、字号、间距、宽度、亮度与净化规则；全部自动保存。
 6. 在设置面板或扩展设置页（`options.html`）配置 WebDAV，可上传/恢复设置。
 
@@ -145,3 +136,4 @@ npm run smoke         # 无头 Edge 加载 dist/chrome 跑完整端到端流程
 - 目录识别仅针对章节/目录页；若站点目录需要点击按钮动态加载，可能识别不到，需先用站点自身目录页再进入阅读模式。
 - 阅读进度仅在本地保存，不随 WebDAV 备份（WebDAV 仅备份设置）；需要可另行扩展。
 - Chrome Android / Edge Android 官方版不支持第三方扩展，这是浏览器限制；Firefox Android 可用。
+

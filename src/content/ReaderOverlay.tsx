@@ -5,7 +5,7 @@ import {
   createDefaultSettings,
   FONTS,
   getActiveConfig,
-  THEMES,
+  resolveTheme,
 } from '../shared/defaults'
 import { hasExtensionRuntime, sendRuntimeMessage } from '../shared/ext'
 import { extractCatalog, extractChapter } from '../shared/parser'
@@ -24,6 +24,7 @@ import { CatalogDrawer } from './CatalogDrawer'
 import { SettingsDrawer } from './SettingsDrawer'
 
 const AUTO_OPEN_KEY = 'legadoReader.autoOpen'
+const MENU_AUTO_HIDE_MS = 3000
 
 interface FetchResult {
   ok: boolean
@@ -74,13 +75,17 @@ export function ReaderOverlay() {
   const openRef = useRef(false)
   const progressTimerRef = useRef<number | null>(null)
   const toastTimerRef = useRef<number | null>(null)
+  const menuTimerRef = useRef<number | null>(null)
+  const lastScrollTopRef = useRef(0)
   const scrollPctRef = useRef(0)
+  const menuOpenRef = useRef(false)
   settingsRef.current = settings
   chapterRef.current = chapter
   openRef.current = open
+  menuOpenRef.current = menuOpen
 
   const config = getActiveConfig(settings)
-  const theme = THEMES[config.theme] ?? THEMES[0]
+  const theme = resolveTheme(config)
   const brightness = theme.night ? settings.prefs.brightnessNight : settings.prefs.brightnessDay
   const overlayOpacity = ((100 - brightness) / 100) * 0.72
 
@@ -89,6 +94,30 @@ export function ReaderOverlay() {
     if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current)
     toastTimerRef.current = window.setTimeout(() => setToast(''), 2400)
   }, [])
+
+  const clearMenuTimer = useCallback(() => {
+    if (menuTimerRef.current !== null) {
+      window.clearTimeout(menuTimerRef.current)
+      menuTimerRef.current = null
+    }
+  }, [])
+
+  const hideMenu = useCallback(() => {
+    clearMenuTimer()
+    setMenuOpen(false)
+  }, [clearMenuTimer])
+
+  const showMenuTemporarily = useCallback(
+    (duration = MENU_AUTO_HIDE_MS) => {
+      setMenuOpen(true)
+      clearMenuTimer()
+      menuTimerRef.current = window.setTimeout(() => {
+        menuTimerRef.current = null
+        setMenuOpen(false)
+      }, duration)
+    },
+    [clearMenuTimer],
+  )
 
   const commitChapter = useCallback((next: ExtractedChapter) => {
     chapterRef.current = next
@@ -112,11 +141,16 @@ export function ReaderOverlay() {
   const restoreProgress = useCallback(async (url: string) => {
     try {
       const p = await getProgress(url)
-      if (!p) return
       requestAnimationFrame(() => {
         const el = scrollRef.current
         if (!el || !chapterRef.current || chapterRef.current.url !== url) return
-        el.scrollTop = p.scrollRatio > 0 ? Math.round(p.scrollRatio * Math.max(0, el.scrollHeight - el.clientHeight)) : p.scrollTop
+        if (p) {
+          el.scrollTop =
+            p.scrollRatio > 0
+              ? Math.round(p.scrollRatio * Math.max(0, el.scrollHeight - el.clientHeight))
+              : p.scrollTop
+        }
+        lastScrollTopRef.current = el.scrollTop
       })
     } catch {
       /* ignore */
@@ -126,20 +160,21 @@ export function ReaderOverlay() {
   const openCurrentPage = useCallback(() => {
     const ex = extractChapter(document, location.href, settingsRef.current.prefs.purify)
     commitChapter(ex)
+    lastScrollTopRef.current = 0
     setOpen(true)
-    setMenuOpen(true)
+    showMenuTemporarily()
     setCatalogOpen(false)
     setSettingsOpen(false)
     void restoreProgress(ex.url)
-  }, [commitChapter, restoreProgress])
+  }, [commitChapter, restoreProgress, showMenuTemporarily])
 
   const closeReader = useCallback(() => {
     persistProgressNow()
     setOpen(false)
-    setMenuOpen(false)
+    hideMenu()
     setCatalogOpen(false)
     setSettingsOpen(false)
-  }, [persistProgressNow])
+  }, [hideMenu, persistProgressNow])
 
   const refreshChapterWithPurify = useCallback(
     async (purify = settingsRef.current.prefs.purify) => {
@@ -180,7 +215,8 @@ export function ReaderOverlay() {
         const ex = extractChapter(doc, res.finalUrl || url, settingsRef.current.prefs.purify)
         if (ex.paragraphs.length > 0) {
           commitChapter(ex)
-          setMenuOpen(true)
+          lastScrollTopRef.current = 0
+          showMenuTemporarily()
           setLoading(false)
           void restoreProgress(ex.url)
           return
@@ -195,7 +231,7 @@ export function ReaderOverlay() {
       }
       location.href = url
     },
-    [commitChapter, persistProgressNow, restoreProgress],
+    [commitChapter, persistProgressNow, restoreProgress, showMenuTemporarily],
   )
 
   const toggleReader = useCallback(() => {
@@ -249,6 +285,7 @@ export function ReaderOverlay() {
       window.removeEventListener('pagehide', onPageHide)
       if (progressTimerRef.current) window.clearTimeout(progressTimerRef.current)
       if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current)
+      if (menuTimerRef.current !== null) window.clearTimeout(menuTimerRef.current)
     }
   }, [persistProgressNow])
 
@@ -318,8 +355,16 @@ export function ReaderOverlay() {
   const handleScroll = () => {
     const el = scrollRef.current
     if (el) {
+      const top = el.scrollTop
+      const delta = top - lastScrollTopRef.current
+      lastScrollTopRef.current = top
+      if (Math.abs(delta) > 0.5) {
+        // 向下滚动（内容上移）隐藏菜单；向上滚动（回看上文/上滑）显示菜单并重新计时
+        if (delta > 0.5) hideMenu()
+        else showMenuTemporarily()
+      }
       const max = Math.max(1, el.scrollHeight - el.clientHeight)
-      scrollPctRef.current = Math.round((el.scrollTop / max) * 100)
+      scrollPctRef.current = Math.round((top / max) * 100)
     }
     scheduleProgressSave()
   }
@@ -337,7 +382,8 @@ export function ReaderOverlay() {
     const relX = (e.clientX - rect.left) / Math.max(1, rect.width)
     if (relX < 1 / 3) scrollStep(-1)
     else if (relX > 2 / 3) scrollStep(1)
-    else setMenuOpen((v) => !v)
+    else if (menuOpenRef.current) hideMenu()
+    else showMenuTemporarily()
   }
 
   const openCatalog = async () => {

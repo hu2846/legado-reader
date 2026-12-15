@@ -447,6 +447,39 @@
   box-shadow: 0 0 0 3px rgba(237, 66, 89, 0.22);
 }
 
+.lr-custom-theme {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--lr-border);
+  border-radius: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.lr-color-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 13px;
+}
+
+.lr-color-row input[type='color'] {
+  width: 46px;
+  height: 28px;
+  padding: 2px;
+  border: 1px solid var(--lr-border);
+  border-radius: 6px;
+  background: transparent;
+  cursor: pointer;
+}
+
+.lr-reset-custom {
+  align-self: flex-start;
+  margin-top: 2px;
+}
+
 .lr-font-chips {
   display: flex;
   gap: 8px;

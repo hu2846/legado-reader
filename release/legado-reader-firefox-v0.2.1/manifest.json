@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Legado Reader · 网页小说阅读器",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "在任意小说章节页点击工具栏图标或悬浮按钮进入阅读模式：正文净化、上下章、目录、主题排版、WebDAV 设置备份。",
   "browser_specific_settings": {
     "gecko": {

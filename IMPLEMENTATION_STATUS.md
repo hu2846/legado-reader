@@ -1,4 +1,4 @@
-# 实施进度与验收记录（v0.2.0 网页小说阅读器）
+# 实施进度与验收记录（v0.2.1 网页小说阅读器）
 
 ## 目标（Goal Mode）
 
@@ -17,14 +17,14 @@
 | 6 | 双浏览器构建 | ✅ | `dist/chrome`、`dist/firefox`；content.js 为 IIFE，Chrome SW / Firefox background.scripts |
 | 7 | 类型检查 / 单测 / 产物校验 | ✅ | `npm run typecheck` / `npm test` / `npm run build` / `npm run verify` |
 | 8 | 无头 Edge 真实扩展端到端冒烟 | ✅ | `scripts/extension-smoke.mjs`、`artifacts/web-*.png` |
-| 9 | 安装包打包 | ✅ | `scripts/package.mjs`、`release/legado-reader-chrome-v0.2.0.zip`、`release/legado-reader-firefox-v0.2.0.xpi`、`release/legado-reader-all-platforms-v0.2.0.zip` |
+| 9 | 安装包打包 | ✅ | `scripts/package.mjs`、`release/legado-reader-chrome-v0.2.1.zip`、`release/legado-reader-firefox-v0.2.1.xpi`、`release/legado-reader-all-platforms-v0.2.1.zip` |
 
 ## 验证结果（2026-12-15）
 
 | 命令 | 结果 |
 |---|---|
 | `npm run typecheck` | 通过（0 errors） |
-| `npm test` | 3 个测试文件 / 13 项测试通过（parser 6、webdav 4、readerMath 3） |
+| `npm test` | 3 个测试文件 / 14 项测试通过（parser 6、webdav 4、readerMath 4） |
 | `npm run build` | Chrome 与 Firefox 构建成功；`content.js` 约 55.5KB |
 | `npm run verify` | 通过：manifest、content.js、options.html、图标、资源引用完整 |
 | `npm run smoke` | 通过：扩展加载 → 设置页 → 悬浮入口 → 阅读器 → 净化 → 下一章 → 目录 → 设置 → WebDAV → 持久化 → 再进入 → 工具栏消息 → 移动端 |
@@ -44,6 +44,8 @@
 10. 后台 → 内容脚本 `LEGADO_TOGGLE_READER` 消息可进入/退出阅读模式（与工具栏图标共用同一路径）。
 11. 移动端 390×844：浮窗、阅读器、点击中部隐藏工具栏正常。
 12. 无 `pageerror` / `console.error`。
+13. 菜单自动隐藏：进入 3 秒后隐藏、向下滚动隐藏、上滑/向上滚动显示（桌面与移动端均验证）。
+14. 自定义主题：切换至自定义主题并将背景色设为 `#123456`，阅读器背景即时变为 `rgb(18, 52, 86)`。
 
 ## 浏览器兼容说明
 
@@ -68,7 +70,7 @@
 ```text
 [COMPACTION-RECOVERY]
 Route: ct-attack-defense
-Active target: C:\Users\hu\Documents\ChatGPT\浏览器阅读插件 (Legado Reader v0.2.0)
+Active target: C:\Users\hu\Documents\ChatGPT\浏览器阅读插件 (Legado Reader v0.2.1)
 Goal: 网页小说阅读器扩展（悬浮入口 + 工具栏入口、净化、上下章、目录、设置持久化、WebDAV、进度）
 Exact identifiers/evidence: package.json, dist/chrome, dist/firefox, artifacts/web-*.png, IMPLEMENTATION_STATUS.md
 Bound slots: content_scripts all http/https; storage keys legado.settings.v2 / legado.progress.v1
@@ -79,3 +81,4 @@ Observed ledger: typecheck pass; 13 unit tests pass; build pass; dist verify pas
 Next action: user testing on preferred novel site; add site-specific purify rules if needed
 Continuation cues: continue / 继续 / 照做
 ```
+

@@ -1,4 +1,13 @@
-import type { Prefs, PurifyPrefs, ReadConfig, ReaderSettings, WebDavConfig } from './types'
+import type {
+  CustomThemeConfig,
+  Prefs,
+  PurifyPrefs,
+  ReadConfig,
+  ReaderSettings,
+  WebDavConfig,
+} from './types'
+
+export const CUSTOM_THEME_INDEX = 7
 
 export interface ThemePalette {
   name: string
@@ -138,7 +147,38 @@ export function createDefaultReadConfig(): ReadConfig {
     hangingPunctuation: false,
     bgAlpha: 100,
     padding: { top: 24, bottom: 24, left: 20, right: 20, topBottomLinked: false },
+    customTheme: createDefaultCustomTheme(),
   }
+}
+
+export function createDefaultCustomTheme(): CustomThemeConfig {
+  return {
+    bg: '#ede7da',
+    text: '#3e3d3b',
+    accent: '#e53935',
+    barBg: '#fffaf0',
+    barText: '#3a3835',
+    border: '#d8d8d8',
+    night: false,
+  }
+}
+
+export function resolveTheme(config: ReadConfig): ThemePalette {
+  if (config.theme === CUSTOM_THEME_INDEX) {
+    const c = { ...createDefaultCustomTheme(), ...(config.customTheme || {}) }
+    return {
+      name: '自定义',
+      bg: c.bg,
+      text: c.text,
+      accent: c.accent,
+      barBg: c.barBg,
+      barText: c.barText,
+      border: c.border,
+      night: c.night,
+      dot: c.bg,
+    }
+  }
+  return THEMES[config.theme] ?? THEMES[0]
 }
 
 export function createDefaultPurify(): PurifyPrefs {
