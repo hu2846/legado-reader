@@ -27,7 +27,7 @@ npm run verify       # 校验 manifest / content.js / 资源引用
 npm run package      # 生成 release/ 下的 zip / xpi 安装包与校验和
 ```
 
-## 安装包（release/）
+## 安装包（[release/](https://github.com/hu2846/legado-reader/tree/main/release)）
 
 | 文件 | 用途 |
 |---|---|
