@@ -1,7 +1,5 @@
 # Legado Reader · 网页小说阅读器扩展（v0.2.1）
 
-> 仓库：<https://github.com/hu2846/legado-reader> · 安装包：`release/` · 隐私政策：[docs/PRIVACY.md](docs/PRIVACY.md) · 上架资料：[docs/STORE_LISTING.md](docs/STORE_LISTING.md)
-
 ## 功能范围（当前版本）
 
 | 能力 | 状态 | 说明 |
